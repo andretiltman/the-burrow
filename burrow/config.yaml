@@ -1,0 +1,29 @@
+name: The Burrow
+version: "0.1.0"
+slug: the_burrow
+description: Family portal and kitchen wall dashboard — calendar, chores, notes, photos and a house map
+url: https://github.com/andretiltman/the-burrow
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+homeassistant_api: true
+ports:
+  7780/tcp: 7780
+ports_description:
+  7780/tcp: "Web interface: /panel for the wall screen, / for the family portal"
+webui: http://[HOST]:[PORT:7780]/panel
+options:
+  timezone: Africa/Johannesburg
+  house_name: The Burrow
+  demo_mode: true
+  connect_home_assistant: true
+  weather_entity: weather.forecast_home
+schema:
+  timezone: str
+  house_name: str
+  demo_mode: bool
+  connect_home_assistant: bool
+  weather_entity: str?
