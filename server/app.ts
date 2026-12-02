@@ -745,6 +745,9 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
     wanted.startsWith(clientRoot) &&
     existsSync(wanted) &&
     statSync(wanted).isFile();
+  // A build's files are named by their content, so one that is not here belongs to an older build: say so,
+  // rather than answer with the page, which a screen still holding the old page would take for its styles.
+  if (!isFile && path.startsWith('/assets/')) return new Response('not found', { status: 404, headers: { 'cache-control': 'no-store' } });
   const target = isFile ? wanted : join(clientRoot, 'index.html');
   const ext = target.slice(target.lastIndexOf('.'));
   const rawHtml = ext === '.html' ? stampTheme(readFileSync(target, 'utf8'), theme()) : null;
@@ -759,7 +762,8 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
   return new Response(body, {
     headers: {
       'content-type': TYPES[ext] ?? 'application/octet-stream',
-      'cache-control': isFile && path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+      // The page itself is never kept, so a wall screen picks up an update on its next load.
+      'cache-control': isFile && path.includes('/assets/') ? 'public, max-age=31536000, immutable' : ext === '.html' ? 'no-store' : 'no-cache',
       // The served document is stamped for the viewer her cookie names, so no
       // cache may hand one person's first paint to another.
       ...(ext === '.html' ? { vary: 'Cookie' } : {}),
