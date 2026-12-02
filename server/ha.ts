@@ -247,6 +247,8 @@ export class MusicServiceError extends Error {
 
 export class HomeAssistantClient {
   private readonly authority: string;
+  /** Path prefix from the configured URL, e.g. `/core` for the Supervisor proxy (http://supervisor/core). */
+  private readonly basePath: string;
   private readonly token: string;
   private readonly fetchFn: typeof fetch;
   private readonly WebSocketCtor: WebSocketConstructor;
@@ -293,6 +295,7 @@ export class HomeAssistantClient {
     if (!token) throw new TypeError('Home Assistant token is required');
 
     this.authority = parsed.origin;
+    this.basePath = parsed.pathname.replace(/\/+$/, '');
     this.token = token;
     this.fetchFn = options.fetch ?? fetch;
     this.WebSocketCtor = options.WebSocket ?? WebSocket;
@@ -735,7 +738,7 @@ export class HomeAssistantClient {
   }
 
   private endpoint(path: string): URL {
-    const url = new URL(path, `${this.authority}/`);
+    const url = new URL(`${this.basePath}${path}`, `${this.authority}/`);
     if (url.origin !== this.authority) {
       throw new Error('Home Assistant request escaped its configured authority');
     }
