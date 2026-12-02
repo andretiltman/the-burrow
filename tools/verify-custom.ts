@@ -4,8 +4,8 @@
  *
  * Checks:
  *   1. data/family.json (and data/family.local.json when present) schema
- *      (non-empty houseName, dailyTitle, coinName, members array with unique
- *      usernames and valid roles/PINs, accepting admin/member and parent/child).
+ *      (non-empty houseName, dailyTitle, members array with unique
+ *      usernames and valid roles, accepting admin/member and parent/child).
  *   2. Every room in ROOMS (server/modules/map/rooms.ts) has matching geometry
  *      in MAP_PLAN (server/modules/map/plan.ts) and an SVG file at
  *      client/public/map/plan/rooms/<id>.svg.
@@ -77,7 +77,7 @@ function validateSingleFamilyFile(familyPath: string, labelName: string): Verify
     return issues;
   }
 
-  for (const field of ['houseName', 'dailyTitle', 'coinName'] as const) {
+  for (const field of ['houseName', 'dailyTitle'] as const) {
     if (typeof data?.[field] !== 'string' || data[field].trim().length === 0) {
       issues.push({ check: 'family', message: `${labelName}: "${field}" must be a non-empty string` });
     }
@@ -115,11 +115,6 @@ function validateSingleFamilyFile(familyPath: string, labelName: string): Verify
           check: 'family',
           message: `${label}: role "${member.role}" could not be normalized`,
         });
-      }
-    }
-    if (member?.pin !== undefined && member?.pin !== null) {
-      if (typeof member.pin !== 'string' || !/^\d{4}$/.test(member.pin)) {
-        issues.push({ check: 'family', message: `${label}: "pin" must be a 4-digit string when provided` });
       }
     }
   });

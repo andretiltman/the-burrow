@@ -31,7 +31,6 @@ export function populateEveryModule(db: DB, exportDir: string): void {
   populateGrocery(db);
   populateMusic(db);
   populatePensieve(db);
-  populateTasks(db);
   populateMap(db);
   populateCalendarWall(db);
 }
@@ -168,17 +167,6 @@ function populateGrocery(db: DB): void {
   item.run('item_zz_fixture_b', 'Zz fixture item B', 'zz fixture item b', null, 'done', sam(), AT, '2026-09-01T12:00:00.000Z');
   db.query('INSERT INTO grocery_item_requests (item_id, user_id, created_at) VALUES (?, ?, ?)')
     .run('item_zz_fixture_a', nora(), '2026-09-01T10:01:00.000Z');
-}
-
-function populateTasks(db: DB): void {
-  const task = 'task_seed_bed';
-  const event = db.query(`INSERT INTO tasks_events(task_id,user_id,day,part,kind,step_id,done,note,by_person,actor,at,version_seq)
-    VALUES (?,?,?,'morning',?,NULL,?,?,?, ?,?,(SELECT seq FROM tasks_versions WHERE task_id='task_seed_bed' ORDER BY seq DESC LIMIT 1))`);
-  event.run(task, nora(), '2026-10-24', 'mark', 1, null, nora(), `user:${nora()}`, '2026-10-24T12:00:00.000Z');
-  event.run(task, nora(), '2026-10-24', 'send_back', 0, 'The blanket', alex(), `user:${alex()}`, '2026-10-24T12:01:00.000Z');
-  event.run(task, nora(), '2026-10-24', 'mark', 1, null, nora(), `user:${nora()}`, '2026-10-24T12:02:00.000Z');
-  db.query('INSERT INTO tasks_pardons(task_id,user_id,day,by_person,at) VALUES (?,?,?,?,?)').run(task, nora(), '2026-10-23', sam(), '2026-10-24T12:03:00.000Z');
-  db.query('UPDATE tasks_tasks SET worth=7 WHERE id=?').run(task);
 }
 
 function populateMap(db: DB): void {

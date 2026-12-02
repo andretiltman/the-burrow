@@ -75,7 +75,7 @@ names, scopes, bindings and use timestamps without secrets;
 
 A token that should pass one module's grown-up gate also carries that module's
 keeper-by-proxy scope — `scriptorium:keeper`, `owlery:keeper`, `grocery:keeper`,
-`calendar:keeper`, `music:keeper`, `pensieve:keeper`, `tasks:keeper`,
+`calendar:keeper`, `music:keeper`, `pensieve:keeper`, `homeschool:keeper`,
 `map:keeper`. Each opens exactly the module it names. A token's requested scopes
 are fixed at mint: add a new module by re-minting the house token, not by
 assuming the old token inherits its scopes.
@@ -325,26 +325,19 @@ memories, face rings (`pensieve_faces`), and The Daily Burrow front page.
 
 ---
 
-## Tasks — `/api/m/tasks`
+## HomeSchool — `/api/m/homeschool`
 
-Tasks is family-only and uses `tasks:read` / `tasks:write`; parent controls also
-require a live Keeper and the bound agent's explicit `tasks:keeper` scope. A
-child's own token reads and marks only their list.
+The kids' tasks and points live in the family's HomeSchool app; this module
+reads them (nothing is stored here). Family-only, `homeschool:read` /
+`homeschool:write`. A parent sees every kid; anyone else only themselves.
 
 | Route | Purpose |
 |---|---|
-| `GET /today` | Bound person's list; parent may name `?user=` |
-| `GET /keeper?user=`, `GET /record?user=` | Parent's week ahead and two-week record |
-| `POST /tasks`, `PATCH /tasks/:id` | Parent adds or edits a task |
-| `POST /tasks/:id/assign`, `POST /tasks/:id/archive` | Parent assignment and retirement |
-| `POST /marks`, `POST /steps` | Person's own task/step check or undo (`tasks_events`); a Keeper may tick for someone |
-| `POST /send-backs`, `POST /pardons`, `DELETE /pardons` | Parent correction and forgiveness |
-| `POST /people/:id/pin`, `PATCH /people/:id` | Parent PIN and read-aloud setting |
-| `POST /zone-mode/start` | Starts whole-house Zone Mode chore timers (uses a parent-bound `tasks:keeper` token with `{"via": "voice"}` when triggered by voice, alongside Pat's 3 voice webhook doors) |
+| `GET /board` | Today's board: each kid's points and tasks (`Todo`, `Pending`, `Approved`, `Rejected`) |
+| `POST /tick` | `{kid_id, task_id}`: tick one of today's tasks off; it waits in HomeSchool for a parent's approval |
 
-The kitchen wall board is read-only until a short server-side PIN session is
-opened through `X-Burrow-Wall-Session`, held only in page memory. Burrow Koin
-(`tasks_koin`) is an append-only ledger settled inside `mark()` transactions.
+The kitchen wall ticks through `POST /api/panel/m/homeschool/tick`, fenced by
+`BURROW_WALL_NETS`; there is no PIN.
 
 ---
 
@@ -405,7 +398,7 @@ and LAN only; requests carrying untrusted reverse-proxy headers (`cf-connecting-
 | `GET /api/panel/m/calendar/week?from=YYYY-MM-DD` | the kitchen wall's Week page: seven days from `from`; LAN only, writes nothing |
 | `GET /api/panel/m/pensieve/asset/:id/preview` | a photo of today's wall slide set; LAN only. For networks named in `BURROW_WALL_NETS` it also answers any photo of today's stored set |
 | `GET /api/panel/m/pensieve/memories` | the kitchen wall's memories viewer: today's stored photos by year; answers only networks named in `BURROW_WALL_NETS`, 404 anywhere else |
-| `ANY /api/panel/m/tasks/…` | Tasks board and PIN-session API prefix; LAN only |
+| `POST /api/panel/m/homeschool/tick` | a kid ticks one of today's HomeSchool tasks at the wall; only networks named in `BURROW_WALL_NETS` |
 | `ANY /api/panel/m/map/…` | Map and Timer panel API prefix; LAN only |
 | `ANY /api/panel/m/owlery/…` | Wall Note Board read/write API prefix; writes gated by `BURROW_WALL_NETS` |
 | `ANY /api/panel/m/music/…` | Wall Music player state and controls; LAN only |

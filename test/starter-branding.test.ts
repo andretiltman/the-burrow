@@ -24,7 +24,6 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
     expect(readBranding()).toEqual({
       houseName: 'The Burrow',
       dailyTitle: 'The Daily Burrow',
-      coinName: 'Burrow Koin',
     });
 
     const tmp = mkdtempSync(join(tmpdir(), 'burrow-branding-test-'));
@@ -34,7 +33,6 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
       JSON.stringify({
         houseName: 'The Oak House',
         dailyTitle: 'The Daily Oak',
-        coinName: 'Oak Koin',
         members: [
           { name: 'Alex', username: 'alex', role: 'admin', glyph: '🧭', sort: 10 },
           { name: 'Maya', username: 'maya', role: 'member', glyph: '🦊', sort: 20 },
@@ -48,7 +46,6 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
       expect(readBranding()).toEqual({
         houseName: 'The Oak House',
         dailyTitle: 'The Daily Oak',
-        coinName: 'Oak Koin',
       });
 
       const app = createApp(join(tmp, 'test.sqlite'));
@@ -61,7 +58,6 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
       expect(body.branding).toEqual({
         houseName: 'The Oak House',
         dailyTitle: 'The Daily Oak',
-        coinName: 'Oak Koin',
       });
       app.db.close();
     } finally {

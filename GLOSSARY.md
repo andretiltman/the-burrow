@@ -48,40 +48,13 @@ On-This-Day family photo memories, face rings (`pensieve_faces`), and the moving
 **The Marauder's Map** (`map`):
 The two-floor etched-ink architectural house map (`map_entities`, `map_spells`), room candles, timers, and header weather.
 
-### Tasks & Burrow Koin (`tasks`)
+### HomeSchool (`homeschool`)
 
-**Task**:
-A shared piece of family work (`tasks_tasks`), assigned to one or more people with a schedule and optional steps.
-_Avoid_: chore, job
+**HomeSchool**:
+The family's own app for the kids' tasks, schooling and points. The Burrow reads it and keeps nothing of it.
 
-**Occurrence**:
-One person's task on one due day and one part of that day. Several parts share one day's habit result.
-
-**Mark**:
-A dated decision (`tasks_events`) that an occurrence or one of its steps is done or undone. A correction preserves the earlier decision.
-_Avoid_: score
-
-**Burrow Koin**:
-The household's configurable append-only reward currency ledger (`tasks_koin`). Every earn, hold, spend, give, or take is an immutable row; a child's balance is `SUM(amount)` over their rows.
-
-**Pardon**:
-A parent's dated forgiveness (`tasks_pardons`) of a missed due day so that the person's habit streak continues.
-
-**Send-back**:
-A parent's dated request to redo an occurrence or a named step, optionally with a short note.
-
-**Part of day**:
-Morning, afternoon, or evening. A task without a part is available any time that day.
-
-**Take turns**:
-One person does each due day's task, following the parent's chosen roster order.
-_Avoid_: shared check
-
-**Each does it**:
-Every assigned person does the task independently and keeps their own marks and habit streak.
-
-**Wall session**:
-The brief period after a person enters their PIN when the kitchen wall can act as them.
+**Tick**:
+A kid marking one of today's tasks done, at the wall or on a phone. It becomes a *Pending* completion in HomeSchool; a parent approves it there and the points follow.
 
 ### The durable record
 

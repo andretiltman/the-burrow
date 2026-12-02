@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { CalendarDayView, CalendarEvent, CalendarFeed, TasksBoard } from '../client/src/api.ts';
+import type { CalendarDayView, CalendarEvent, CalendarFeed, HomeSchoolBoard } from '../client/src/api.ts';
 import type { WallPanel } from '../client/src/wall/contract.ts';
 import { TodayCard } from '../client/src/wall/home/TodayCard.tsx';
 import { todayCard } from '../client/src/wall/home/today.ts';
@@ -50,19 +50,19 @@ const MADE_UP_NOTE = {
   updated_at: '2026-11-22T22:00:00.000Z',
   rev: 3,
 };
-/** Made-up task boards for Burrow Koin on the wall (lane G): none, nobody switched on to earn, and four kids earning, one owing. */
-const KOIN_GIRLS = ['Cora', 'Dell', 'Etta', 'Faye', 'Gwen', 'Hope'];
-const koinBoard = (koin: (index: number) => TasksBoard['lists'][number]['koin']): TasksBoard => ({
-  day: DAY, current_part: 'afternoon',
-  lists: KOIN_GIRLS.map((name, index) => ({
-    id: `u-${name.toLowerCase()}`, name, glyph: 'x', koin: koin(index),
-    items: [{ id: `t${index}`, name: 'Sweep', picture: 'broom', part: 'afternoon', day: DAY, done: index % 2 === 0, state: 'to_do', steps: [], note: null, habit: false, flame: false, your_turn: false, repeat: 'every day' } as never],
-  })),
-});
-const KOIN_BOARDS: (TasksBoard | undefined)[] = [
+/** Made-up HomeSchool boards for the Tasks card: none, HomeSchool not answering, and six kids with points and jobs. */
+const SCHOOL_KIDS = ['Cora', 'Dell', 'Etta', 'Faye', 'Gwen', 'Hope'];
+const SCHOOL_BOARDS: (HomeSchoolBoard | undefined)[] = [
   undefined,
-  koinBoard(() => null),
-  koinBoard((index) => ({ balance: index === 3 ? -4 : 10 * index, waiting: index % 2, newest: index === 1 ? { seq: 9, kind: 'earn', amount: 3 } : null })),
+  { state: 'offline', date: DAY, kids: [] },
+  {
+    state: 'ok', date: DAY,
+    kids: SCHOOL_KIDS.map((name, index) => ({
+      id: `k-${name.toLowerCase()}`, name, username: name.toLowerCase(), user_id: `u-${name.toLowerCase()}`,
+      points: { balance: 10 * index, total_earned: 10 * index, level: 1, streak: index },
+      tasks: [{ id: `t${index}`, title: 'Sweep', points: 2, status: index % 2 === 0 ? 'Approved' : 'Todo' }],
+    })),
+  },
 ];
 /** A made-up weather reading taken ten minutes before AT, with tomorrow's forecast (lane D3). */
 const FRESH_WEATHER = {
@@ -178,21 +178,21 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
               // the wall's key set, `adds` on the block and every other event one the wall added (`added_by`);
               // its place is THE DAY's bar, never the Today card, so the Today card is the live card's.
               for (const wall of [false, true]) {
-              // Burrow Koin on the wall is joined too: no Tasks block, a board where nobody is switched on to earn,
-              // and one where every girl earns, one of them owing; its places are the Tasks card's, under each
-              // girl's name, never the Today card's, so the Today card is the live card's.
-              for (const tasks of KOIN_BOARDS) {
+              // HomeSchool's Tasks card is joined too: no block, HomeSchool not answering, and six kids with their
+              // points; its points sit under each kid's name on the Tasks card, never the Today card's.
+              for (const homeschool of SCHOOL_BOARDS) {
                 const wallCalendar = wall
                   ? { ...calendar, events: calendar.events.map((one, index) => (index % 2 ? { ...one, added_by: { name: 'Made-up adder' } } : one)), adds: { allowed: true, left_this_hour: 10, not_sure: 0, why_not: null } }
                   : calendar;
-                const panel = { today: AT.toISOString(), blocks: { calendar: { ...wallCalendar, ...(countdowns ? { countdowns } : {}) }, grocery, ...(map ? { map } : {}), ...(owlery ? { owlery } : {}), ...(tasks ? { tasks } : {}) } } as unknown as WallPanel;
+                const panel = { today: AT.toISOString(), blocks: { calendar: { ...wallCalendar, ...(countdowns ? { countdowns } : {}) }, grocery, ...(map ? { map } : {}), ...(owlery ? { owlery } : {}), ...(homeschool ? { homeschool } : {}) } } as unknown as WallPanel;
                 // The board as built: every joined lane on, dinner's among them, and no dinner tonight.
                 const built = html(createElement(HomeBoard, {
                   panel, now: AT, lost: null, music: { busy: false, problem: '', onMedia: () => {} }, onDoor: () => {}, onRing: () => {}, pat: null,
                 }));
-                const earning = Boolean(tasks?.lists.some((list) => list.koin));
-                const label = `${count} events${withAllDay ? ' and an all-day one' : ''}, ${JSON.stringify(grocery)}${map ? ', with the weather' : ''}${countdowns ? ', with a countdown' : ''}${owlery?.note ? ', with a note' : owlery ? ', with no note' : ''}${wall ? ', with the wall adding' : ''}${tasks ? (earning ? ', with the girls earning Koin' : ', with nobody earning Koin') : ''}`;
-                expect(built.match(/data-place="koin"/g)?.length ?? 0, label).toBe(earning ? tasks!.lists.length : 0);
+                const kids = homeschool?.kids.length ?? 0;
+                const label = `${count} events${withAllDay ? ' and an all-day one' : ''}, ${JSON.stringify(grocery)}${map ? ', with the weather' : ''}${countdowns ? ', with a countdown' : ''}${owlery?.note ? ', with a note' : owlery ? ', with no note' : ''}${wall ? ', with the wall adding' : ''}${homeschool ? `, with HomeSchool ${homeschool.state} (${kids} kids)` : ''}`;
+                expect(built.match(/class="wall-pts"/g)?.length ?? 0, label).toBe(kids);
+                expect(built.includes('data-place="koin"'), label).toBe(false);
                 expect(built.includes('data-place="weather"'), label).toBe(map !== undefined);
                 expect(built.includes('data-place="countdown"'), label).toBe(countdowns !== undefined);
                 expect(built.includes('data-place="note"'), label).toBe(true);
@@ -211,8 +211,8 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
       }
     }
     // Audit the audit: every case ran, and the full days really did leave rows off the card.
-    expect(compared).toBe(15 * 2 * 3 * 2 * 2 * 3 * 2 * KOIN_BOARDS.length);
-    expect(KOIN_BOARDS.length).toBe(3);
+    expect(compared).toBe(15 * 2 * 3 * 2 * 2 * 3 * 2 * SCHOOL_BOARDS.length);
+    expect(SCHOOL_BOARDS.length).toBe(3);
     expect(todayCard({ date: DAY, events: Array.from({ length: 14 }, (_, index) => event(index)), stale: false, feeds: [feed], synced_at: null, pill: { kind: 'unknown', label: 'Dad', until: null, until_label: null, text: '' } }, AT).hidden).toBeGreaterThan(0);
   });
 

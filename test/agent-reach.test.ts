@@ -59,25 +59,6 @@ const PAT_ALONE = ['POST /api/m/calendar/countdowns/voice', 'POST /api/m/calenda
 const isPatAlone = (row: ReachRow): boolean => PAT_ALONE.includes(`${row.method} ${row.path}`);
 
 /**
- * BURROW KOIN IS PHONE ONLY (Alex, 2026-11-22: "No, phone only"; wall beats
- * Skylight, run ISA F9 ISC-135 and ISC-147). What a task pays, who earns, a
- * gift or a take by hand, and setting a PIN are closed to every agent token,
- * a parent's own included: a deliberate exception he made to the 2026-09-06
- * rule that a person's agent reaches every control that person can operate.
- * A parent reaches each of these signed in on a phone, and a parent's PIN at
- * the wall keeps the powers it has today (ISC-134). The shop's price list
- * (adding, changing and taking out a prize) and a parent's yes or no to a
- * request are closed the same way, under the same words (ISC-89, ISC-135;
- * Burrow Koin's shop and requests, joined 2026-11-22). Exactly these nine routes.
- */
-const KOIN_PHONE_ONLY = [
-  'POST /api/m/tasks/koin/hand', 'PUT /api/m/tasks/koin/pay/:task_id', 'PUT /api/m/tasks/koin/people/:id', 'POST /api/m/tasks/people/:id/pin',
-  'POST /api/m/tasks/koin/items', 'PATCH /api/m/tasks/koin/items/:id', 'POST /api/m/tasks/koin/items/:id/archive',
-  'POST /api/m/tasks/koin/requests/:seq/yes', 'POST /api/m/tasks/koin/requests/:seq/no',
-];
-const isKoinPhoneOnly = (row: { method: string; path: string }): boolean => KOIN_PHONE_ONLY.includes(`${row.method} ${row.path}`);
-
-/**
  * THE COMPLETENESS PROOF THE FLOOR CANNOT GIVE (2026-09-06).
  *
  * The module corpus is complete by construction: it reads `MODULES[].routes`,
@@ -179,7 +160,7 @@ describe('the agent-reach audit', () => {
     expect(ADMIN_ROUTES.every((route) => route.path.startsWith('/api/admin/'))).toBe(true);
   });
 
-  test('a Keeper-bound token reaches everything except core admin, the log, Pat voice doors and Koin phone-only routes', async () => {
+  test('a Keeper-bound token reaches everything except core admin, the log, and Pat voice doors', async () => {
     const result = await sweep();
     expect(result.rows.length).toBeGreaterThanOrEqual(MIN_ROUTES);
     expect(result.networkAttempts).toBe(0);
@@ -189,37 +170,25 @@ describe('the agent-reach audit', () => {
     expect(result.grantedKeeperScopes.length).toBe(MODULES.length);
     expect(result.missingKeeperScopes).toEqual([]);
 
-    // Pat's voice doors (PAT_ALONE) and Burrow Koin's phone-only routes
-    // (KOIN_PHONE_ONLY), each with its reason above, are the only additional closed routes.
+    // Pat's voice doors (PAT_ALONE), with their reason above, are the only additional closed routes.
     const closed = result.keeperBlocked.map((row) => `${row.method} ${row.path}`).sort();
     const expected = result.rows
-      .filter(row => isCoreAdmin(row) || isPatAlone(row) || isKoinPhoneOnly(row))
+      .filter(row => isCoreAdmin(row) || isPatAlone(row))
       .map((row) => `${row.method} ${row.path}`)
       .sort();
-    expect(expected.length).toBeGreaterThanOrEqual(22);
+    expect(expected.length).toBeGreaterThanOrEqual(13);
     expect(closed).toEqual(expected);
     // Every door named in PAT_ALONE is a real, swept route, so the list cannot hide a typo.
     expect(result.rows.filter(isPatAlone).map((row) => `${row.method} ${row.path}`).sort()).toEqual([...PAT_ALONE].sort());
-    // The same for KOIN_PHONE_ONLY.
-    expect(result.rows.filter(isKoinPhoneOnly).map((row) => `${row.method} ${row.path}`).sort()).toEqual([...KOIN_PHONE_ONLY].sort());
 
     // Said the other way round, so a bug in the filter above cannot make this
     // pass by accident: no module route, and no other core route, is closed.
     expect(
       result.keeperBlocked.filter((row) => !isCoreAdmin(row)).map((row) => `${row.method} ${row.path}`).sort(),
     ).toEqual([
-      'PATCH /api/m/tasks/koin/items/:id',
       'POST /api/m/calendar/countdowns/voice',
       'POST /api/m/calendar/events/voice',
       'POST /api/m/grocery/dinner/voice',
-      'POST /api/m/tasks/koin/hand',
-      'POST /api/m/tasks/koin/items',
-      'POST /api/m/tasks/koin/items/:id/archive',
-      'POST /api/m/tasks/koin/requests/:seq/no',
-      'POST /api/m/tasks/koin/requests/:seq/yes',
-      'POST /api/m/tasks/people/:id/pin',
-      'PUT /api/m/tasks/koin/pay/:task_id',
-      'PUT /api/m/tasks/koin/people/:id',
     ]);
     expect(
       result.rows
@@ -227,18 +196,9 @@ describe('the agent-reach audit', () => {
         .map((row) => `${row.method} ${row.path} → ${row.keeper}`)
         .sort(),
     ).toEqual([
-      'PATCH /api/m/tasks/koin/items/:id → 403',
       'POST /api/m/calendar/countdowns/voice → 403',
       'POST /api/m/calendar/events/voice → 403',
       'POST /api/m/grocery/dinner/voice → 403',
-      'POST /api/m/tasks/koin/hand → 403',
-      'POST /api/m/tasks/koin/items → 403',
-      'POST /api/m/tasks/koin/items/:id/archive → 403',
-      'POST /api/m/tasks/koin/requests/:seq/no → 403',
-      'POST /api/m/tasks/koin/requests/:seq/yes → 403',
-      'POST /api/m/tasks/people/:id/pin → 403',
-      'PUT /api/m/tasks/koin/pay/:task_id → 403',
-      'PUT /api/m/tasks/koin/people/:id → 403',
     ]);
     // The same controls, by the parents' routes, stay in a parent's agent's reach.
     for (const [method, path] of [['PUT', '/api/m/grocery/dinner/:day'], ['POST', '/api/m/calendar/countdowns']] as const) {

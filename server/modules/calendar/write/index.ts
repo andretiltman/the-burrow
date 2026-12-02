@@ -7,8 +7,8 @@
  * as it did. `writer.ts` is the only file that writes; `index.ts` mounts:
  *
  *   - `POST /api/panel/m/calendar/wall/events`, the wall's add: only inside
- *     `BURROW_WALL_NETS` (404 outside it or when it is unset), then a family
- *     PIN's open wall session (Tasks' `wallActor`; a guest is refused there);
+ *     `BURROW_WALL_NETS` (404 outside it or when it is unset), then the face
+ *     picked on the Add page, in `X-Burrow-Wall-Person` (a guest is refused);
  *   - `GET /wall`, `POST /wall/switch`, `POST /wall/check` under
  *     `/api/m/calendar`, for a parent. `admin: true` also admits a parent's
  *     bound agent holding `calendar:keeper` (`keeperByProxy`, rule of
@@ -21,9 +21,10 @@
 
 import { audit } from '../../../audit.ts';
 import type { DB } from '../../../db.ts';
-import { HttpError, badRequest, json, matchPath, notFound } from '../../../lib/http.ts';
+import { badRequest, json, matchPath, notFound } from '../../../lib/http.ts';
 import type { Ctx, PanelApiCtx, Route, ViewCtx } from '../../../module.ts';
-import { wallActor } from '../../tasks/pin.ts';
+import { getUser } from '../../../actor.ts';
+import type { Actor } from '../../../auth.ts';
 import { syncWindow } from '../sync.ts';
 import { dayOf, tz } from '../time.ts';
 import type { CalendarVoiceAdd, CalendarWallAdds, CalendarWallState, WallMonthEvent } from '../types.ts';
@@ -49,10 +50,10 @@ export const WALL_WRITE_ROUTES: readonly { method: string; path: string }[] = [
   { method: 'POST', path: '/wall/events/:id/undo' },
   { method: 'POST', path: '/wall/events/:id/shown' },
 ];
-/** The two of those that take no PIN. */
+/** The two of those that need no face picked: Pat's voice add's own guard. */
 const NO_PIN = new Set(['/wall/events/:id/undo', '/wall/events/:id/shown']);
 
-/** One family member the Add page offers for a PIN. */
+/** One family member the Add page offers to pick. */
 export type WallPerson = { id: string; name: string; initial: string; parent: boolean };
 
 function wallAdds(db: DB, at: number): CalendarWallAdds {
@@ -121,7 +122,13 @@ export const ROUTES: Route[] = [
   },
 ];
 
-const hasTasks = (db: DB) => db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'tasks_wall_sessions'").get() !== null;
+/** The person picked on the Add page: anyone in the family on the wall's list, never a guest; no PIN. */
+function pickedPerson(db: DB, req: Request): { actor: Extract<Actor, { kind: 'user' }>; parent: boolean } | null {
+  const id = req.headers.get('x-burrow-wall-person')?.trim() ?? '';
+  if (!id || !wallPeople(db).some((person) => person.id === id)) return null;
+  const user = getUser(db, id);
+  return user ? { actor: { kind: 'user', user, scopes: [] }, parent: user.role === 'admin' } : null;
+}
 
 /** The wall's two reads for the Add page, fenced like its writes: who may add, and what the wall added. */
 export const WALL_READ_ROUTES: readonly { method: string; path: string }[] = [
@@ -129,7 +136,7 @@ export const WALL_READ_ROUTES: readonly { method: string; path: string }[] = [
   { method: 'GET', path: '/wall/events' },
 ];
 
-/** The family who may hold a PIN at the wall, in the house's order: never a guest. */
+/** The family who may add at the wall, in the house's order: never a guest. */
 function wallPeople(db: DB): WallPerson[] {
   // guests: filtered by helper: SQL role clause, and every name handed out goes through namePeople for the bare wall
   const family = db
@@ -170,9 +177,8 @@ export async function writePanelApi(ctx: PanelApiCtx): Promise<Response | null> 
     const answer = await undoVoiceAdd(ctx.db, payloadId, Date.now());
     return json(answer.body, { status: answer.status });
   }
-  if (!hasTasks(ctx.db)) throw new HttpError(409, 'adding needs the family PINs', 'conflict');
-  const wall = wallActor(ctx.db, ctx.req);
-  if (wall.actor.kind !== 'user') throw notFound('no such panel route');
+  const wall = pickedPerson(ctx.db, ctx.req);
+  if (!wall) throw notFound('no such panel route');
   const editor = { actor: wall.actor, userId: wall.actor.user.id, parent: wall.parent };
   const params = matchPath(write!.path, ctx.subPath)!;
   if (ctx.method === 'POST') {

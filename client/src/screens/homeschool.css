@@ -1,0 +1,29 @@
+/* HomeSchool in the portal: cards paint --surface, so their words take --ink*. */
+.hs-home { padding: 16px; margin: 0 0 18px; min-width: 0; background: var(--surface); color: var(--ink); border: 2px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); font-family: var(--body); }
+.hs-home h2 { margin: 0 0 12px; font: 12px var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+.hs-home-kid { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--surface-3); }
+.hs-home-kid b { font: 20px var(--display); color: var(--ink); }
+.hs-home-kid small { grid-column: 1 / -1; font-size: 13px; color: var(--ink-2); }
+.hs-home footer { margin-top: 10px; font-size: 12px; }
+.hs-home footer button { padding: 0; border: 0; background: none; color: var(--accent-ink); font: inherit; cursor: pointer; }
+.hs-pts { font-weight: 700; color: var(--gold-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.hs-page { min-width: 0; }
+.hs-empty { color: var(--on-bg-2); }
+.hs-kid { margin: 0 0 18px; padding: 16px; background: var(--surface); color: var(--ink); border: 2px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.hs-kid header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.hs-kid h2 { margin: 0; font: 24px var(--display); color: var(--ink); }
+.hs-kid .hs-pts { font-size: 20px; }
+.hs-meta { margin: 4px 0 8px; font-size: 13px; color: var(--ink-2); }
+.hs-kid ul { list-style: none; margin: 0; padding: 0; }
+.hs-kid li { display: flex; align-items: center; gap: 12px; min-height: var(--tap-target); padding: 6px 0; border-top: 1px solid var(--surface-3); }
+.hs-box { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 2px solid var(--ink-2); border-radius: 6px; font-weight: 700; color: var(--ink); }
+.hs-title { flex: 1; min-width: 0; }
+.hs-title small { display: block; font-size: 12px; color: var(--ink-2); }
+.hs-task-pts { font-size: 13px; font-weight: 700; color: var(--gold-ink); }
+.hs-kid li button { min-height: var(--tap-target); padding: 0 16px; border: 2px solid var(--accent); border-radius: var(--radius); background: var(--accent); color: var(--surface); font: inherit; cursor: pointer; }
+.hs-kid li button:disabled { background: var(--disabled-bg); border-color: var(--disabled-line); color: var(--disabled-ink); cursor: default; }
+.hs-kid li[data-s="pending"] .hs-box { border-color: var(--gold); color: var(--gold-ink); }
+.hs-kid li[data-s="approved"] .hs-box { border-color: var(--gold); background: var(--gold); color: var(--surface); }
+.hs-kid li[data-s="rejected"] .hs-box { border-color: var(--accent); color: var(--accent-ink); }
+.hs-kid li[data-s="rejected"] .hs-title small { color: var(--accent-ink); font-weight: 700; }

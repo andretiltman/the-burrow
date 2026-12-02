@@ -6,6 +6,7 @@ import { createApp } from '../server/app.ts';
 import { COOKIE, createUser, mintToken, setGrants } from '../server/auth.ts';
 import { isMusicDemo } from '../server/demo/index.ts';
 import { collectExport } from '../server/export.ts';
+import { resetSharedHomeAssistant } from '../server/ha.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { PAT_HOUSE_SCOPES } from '../server/lib/pat.ts';
 import { standaloneTimers } from '../server/modules/map/timer-start.ts';
@@ -70,12 +71,12 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       );
       expect(res.status).toBe(200);
       const body = (await res.json()) as {
-        branding: { houseName: string; dailyTitle: string; coinName: string };
+        branding: { houseName: string; dailyTitle: string };
         blocks: Record<string, any>;
       };
       expect(body.branding.houseName).toBe('The Burrow');
 
-      for (const id of ['scriptorium', 'owlery', 'grocery', 'calendar', 'pensieve', 'tasks', 'map']) {
+      for (const id of ['scriptorium', 'owlery', 'grocery', 'calendar', 'pensieve', 'homeschool', 'map']) {
         expect(body.blocks).toHaveProperty(id);
         expect(body.blocks[id]).not.toBeNull();
       }
@@ -89,7 +90,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(body.blocks.pensieve.slides.length).toBeGreaterThan(0);
       expect(body.blocks.grocery.needs).toBeGreaterThan(0);
       expect(body.blocks.grocery.dinner).toBeTruthy();
-      expect(body.blocks.tasks.lists.length).toBe(4);
+      expect(body.blocks.homeschool.state).toBe('ok');
+      expect(body.blocks.homeschool.kids.length).toBe(4);
 
       const musicRes = await app.fetch(
         new Request('http://burrow.local/api/panel/m/music/state', { headers: { host: 'burrow.local' } }),
@@ -264,8 +266,7 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
 
     const credsText = readFileSync(result.credentialsPath, 'utf8');
     expect(credsText).toContain('The Burrow — first-run sign-ins');
-    expect(credsText).toContain('Wall PINs:');
-    expect(credsText).toContain('1111');
+    expect(credsText).not.toContain('PIN');
   });
 
   test('partial config: setting BURROW_HA_URL disables Map demo while Calendar and Pensieve remain in demo mode', async () => {
@@ -332,6 +333,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       });
     } finally {
       app.db.close();
+      // The HA client this test started points at nothing; it must not outlive the test.
+      resetSharedHomeAssistant();
     }
   });
 
@@ -368,44 +371,13 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       const todayDate = panelBefore.blocks.calendar.date;
       expect(panelBefore.blocks.calendar.events.some((e) => e.id.startsWith('demo-'))).toBe(true);
 
-      const setPinRes = await app.fetch(
-        new Request(`http://burrow.local/api/m/tasks/people/${userId('Alex')}/pin`, {
-          method: 'POST',
-          headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
-            cookie,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({ pin: '9999' }),
-        }),
-      );
-      expect(setPinRes.status).toBe(200);
-
-      const openWallRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/tasks/open', {
-          method: 'POST',
-          headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({ user_id: userId('Alex'), pin: '9999' }),
-        }),
-        '127.0.0.1',
-      );
-      expect(openWallRes.status).toBe(200);
-      const openedWall = (await openWallRes.json()) as { state: string; wall_session?: string };
-      expect(openedWall.state).toBe('open');
-      const wallSession = openedWall.wall_session!;
-
       const createRes = await app.fetch(
         new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
           method: 'POST',
           headers: {
             host: 'burrow.local',
             origin: 'http://burrow.local',
-            'x-burrow-wall-session': wallSession,
+            'x-burrow-wall-person': userId('Alex'),
             'content-type': 'application/json',
           },
           body: JSON.stringify({
@@ -474,7 +446,7 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
         }),
         '127.0.0.1',
       );
-      expect(patOnWallAdd.status).toBe(403);
+      expect(patOnWallAdd.status).toBe(404);
 
       const patVoiceRes = await app.fetch(
         new Request('http://burrow.local/api/m/calendar/events/voice', {

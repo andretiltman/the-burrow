@@ -54,7 +54,7 @@ function useState(initial) {
   ];
 }
 
-mock.module('react', () => ({ ...React, useState }));
+mock.module('react', () => ({ ...React, useState, useEffect: () => {} }));
 
 let trackedCalls = [];
 let trackedResponse = { status: 500, body: { message: 'unexpected pre-auth request' } };

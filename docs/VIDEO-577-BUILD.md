@@ -124,12 +124,10 @@ Then add the discovered ESPHome voice satellite in **Home Assistant → Settings
 
 ---
 
-## 7. Home Assistant Webhooks for Pat & Zone Mode
+## 7. Home Assistant Webhooks for Pat
 
-Import [`examples/video-577-pi-and-ha/home-assistant/pat-and-zone-mode.yaml`](../examples/video-577-pi-and-ha/home-assistant/pat-and-zone-mode.yaml) into Home Assistant to connect voice sentences and whole-house chore timers back to The Burrow:
+Import [`examples/video-577-pi-and-ha/home-assistant/pat-and-zone-mode.yaml`](../examples/video-577-pi-and-ha/home-assistant/pat-and-zone-mode.yaml) into Home Assistant to connect voice sentences back to The Burrow:
 
 - `POST /api/m/grocery/dinner/voice` — *"Hey Pat, tonight's dinner is homemade tacos."*
 - `POST /api/m/calendar/countdowns/voice` — *"Hey Pat, add a countdown for Summer Camp on 2026-07-15."*
 - `POST /api/m/calendar/events/voice` — *"Hey Pat, add Piano Lesson to the family calendar on Friday."* (Displays an instant **Undo** button on the wall screen so anyone can cancel a misheard event without a PIN.)
-- `POST /api/m/tasks/zone-mode/start` — *"Hey Pat, start Zone Mode."* (Uses a parent-bound `tasks:keeper` token with `{"via": "voice"}`, alongside Pat's 3 voice webhook doors above.)
-- `script.zone_mode` — receives `{cue, message, music}` from The Burrow when a chore timer starts, hits halfway, hits two minutes, sounds the buzzer, completes a full sweep, or locks/unlocks house media devices.

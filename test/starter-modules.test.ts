@@ -14,7 +14,7 @@ describe('ISC-9 starter module registry', () => {
       'calendar',
       'music',
       'pensieve',
-      'tasks',
+      'homeschool',
       'map',
     ]);
   });

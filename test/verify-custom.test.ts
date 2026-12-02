@@ -61,7 +61,6 @@ describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation val
         JSON.stringify({
           houseName: 'The Burrow',
           dailyTitle: 'The Daily Burrow',
-          coinName: 'Burrow Koin',
           members: [{ name: 'Alex', username: 'alex', role: 'parent' }],
         }),
       );
@@ -70,10 +69,9 @@ describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation val
         JSON.stringify({
           houseName: 'Local House',
           dailyTitle: 'Local Daily',
-          coinName: 'Local Koin',
           members: [
             { name: 'Pat', username: 'pat', role: 'parent' },
-            { name: 'Sammy', username: 'sammy', role: 'child', pin: '1234' },
+            { name: 'Sammy', username: 'sammy', role: 'child' },
           ],
         }),
       );
@@ -85,7 +83,6 @@ describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation val
         JSON.stringify({
           houseName: 'Local House',
           dailyTitle: 'Local Daily',
-          coinName: 'Local Koin',
           members: [{ name: 'Pat', username: 'pat', role: 'wizard' }],
         }),
       );

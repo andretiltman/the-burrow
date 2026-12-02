@@ -1,21 +1,21 @@
 /**
  * The wall's doors (run ISA burrow-wall-command-center, pass 1, views lane):
- * what THE DAY, FAMILY and THE HOUSE open, the idle return, and Zone Mode's
- * hold on the wall. Timing runs on a fake clock through the pure controller;
- * the views are rendered to markup. What needs a layout engine (fit, the
- * 300 ms paint, the PIN pad's size) is measured in a real browser, not here.
+ * what THE DAY, FAMILY and THE HOUSE open, and the idle return. Timing runs
+ * on a fake clock through the pure controller; the views are rendered to
+ * markup. What needs a layout engine (fit, the 300 ms paint) is measured in a
+ * real browser, not here.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { TasksBoard, ZoneModeView } from '../client/src/api.ts';
+import type { HomeSchoolBoard } from '../client/src/api.ts';
 import { WALL_BLOCK_PLACES, type WallPanel, type WallView } from '../client/src/wall/contract.ts';
-import { createWallAutoView, WALL_IDLE_MS, WALL_ZONE_POLL_MS } from '../client/src/wall/views/auto-view.ts';
+import { createWallAutoView, WALL_IDLE_MS } from '../client/src/wall/views/auto-view.ts';
 import { WallViewHost, wallDoorBlocks } from '../client/src/wall/views/WallViewHost.tsx';
 import { fitPage, panePageWords, WALL_PANE_LAST_ZOOM, WALL_PANE_MIN_ZOOM, WallFit } from '../client/src/wall/views/WallFit.tsx';
 import { fitPageWords, layoutFitRows, moreWords, pageBreaks } from '../client/src/wall/views/fit-rows.ts';
-import { focusTarget, TasksWall } from '../client/src/screens/TasksWall.tsx';
+import { SCHOOL_ROWS, WallSchool } from '../client/src/wall/school/WallSchool.tsx';
 
 const NOOP = () => undefined;
 
@@ -46,15 +46,7 @@ function fakeClock(start = Date.parse('2026-11-21T16:00:00.000Z')) {
 }
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 
-const IDLE: ZoneModeView = { active: false, session: null, last: null, can_control: false } as unknown as ZoneModeView;
-const runningAt = (now: number): ZoneModeView => ({
-  active: true,
-  can_control: false,
-  last: null,
-  session: { id: 'zone_1', part: 'morning', minutes: 30, started_at: new Date(now).toISOString(), ends_at: new Date(now + 30 * 60_000).toISOString(), now: new Date(now).toISOString(), girls: [], house: {} },
-} as unknown as ZoneModeView);
-
-function harness(zone: () => ZoneModeView) {
+function harness() {
   const clock = fakeClock();
   const went: WallView[] = [];
   let view: WallView = 'home';
@@ -62,7 +54,6 @@ function harness(zone: () => ZoneModeView) {
     now: clock.now,
     schedule: clock.schedule,
     cancel: clock.cancel,
-    loadZone: async () => zone(),
     go: (next) => { went.push(next); view = next; auto.update({ view, patActive: false }); },
   });
   const at = (next: WallView, patActive = false) => { view = next; auto.update({ view, patActive }); };
@@ -71,7 +62,7 @@ function harness(zone: () => ZoneModeView) {
 
 describe('ISC-31 a door left untouched returns home, never while Pat is active', () => {
   test('idle: 90 s untouched on a door goes home, and a touch starts the count again', async () => {
-    const h = harness(() => IDLE);
+    const h = harness();
     await flush();
     h.at('day');
     await h.clock.advance(WALL_IDLE_MS - 1_000);
@@ -86,7 +77,7 @@ describe('ISC-31 a door left untouched returns home, never while Pat is active',
   });
 
   test('idle: while Pat is active the door stays, and her finish starts a fresh 90 s', async () => {
-    const h = harness(() => IDLE);
+    const h = harness();
     await flush();
     h.at('house', true);
     await h.clock.advance(5 * WALL_IDLE_MS);
@@ -100,7 +91,7 @@ describe('ISC-31 a door left untouched returns home, never while Pat is active',
   });
 
   test('idle: the home board itself never counts down', async () => {
-    const h = harness(() => IDLE);
+    const h = harness();
     await flush();
     await h.clock.advance(10 * WALL_IDLE_MS);
     expect(h.went).toEqual([]);
@@ -108,129 +99,14 @@ describe('ISC-31 a door left untouched returns home, never while Pat is active',
   });
 });
 
-describe('ISC-85 Zone Mode takes the wall from any view within 5 s and the idle return leaves it alone', () => {
-  for (const from of ['home', 'day', 'house'] as const) {
-    test(`zone: a session that starts while the wall shows ${from} puts the scoreboard up within 5 s`, async () => {
-      let zone = IDLE;
-      const h = harness(() => zone);
-      await flush();
-      h.at(from);
-      await h.clock.advance(30_000);
-      expect(h.view()).toBe(from === 'home' ? 'home' : from);
-      const started = h.clock.now();
-      zone = runningAt(started);
-      await h.clock.advance(5_000);
-      expect(WALL_ZONE_POLL_MS).toBeLessThan(5_000);
-      expect(h.view()).toBe('family');
-      expect(h.auto.zoneOn()).toBe(true);
-      h.auto.stop();
-    });
-  }
-
-  test('zone: the idle return never closes the scoreboard, and a tap on Home is taken straight back', async () => {
-    let zone = IDLE;
-    const h = harness(() => zone);
-    await flush();
-    zone = runningAt(h.clock.now());
-    await h.clock.advance(WALL_ZONE_POLL_MS);
-    expect(h.view()).toBe('family');
-    await h.clock.advance(10 * WALL_IDLE_MS);
-    expect(h.view()).toBe('family');
-    h.at('home');
-    expect(h.view()).toBe('family');
-    h.auto.stop();
-  });
-
-  test('zone: when the session and its hold are over the wall goes back to its board', async () => {
-    let zone = IDLE;
-    const h = harness(() => zone);
-    await flush();
-    zone = runningAt(h.clock.now());
-    await h.clock.advance(WALL_ZONE_POLL_MS);
-    expect(h.view()).toBe('family');
-    zone = IDLE;
-    await h.clock.advance(WALL_ZONE_POLL_MS);
-    expect(h.view()).toBe('home');
-    h.auto.stop();
-  });
-
-  test('zone: with every answer taking 1.2 s, a session that starts just after a read began still takes the wall within 5 s', async () => {
-    const clock = fakeClock();
-    let zone = IDLE;
-    let view = 'day' as WallView;
-    let reads = 0;
-    let started: number | null = null;
-    const slow = () => new Promise<ZoneModeView>((resolve) => {
-      reads += 1;
-      const seen = zone;
-      // The session starts 10 ms after the third read began, so that read misses it.
-      if (reads === 3) clock.schedule(() => { started = clock.now(); zone = runningAt(started); }, 10);
-      clock.schedule(() => resolve(seen), 1_200);
-    });
-    const auto = createWallAutoView({
-      now: clock.now, schedule: clock.schedule, cancel: clock.cancel,
-      loadZone: slow,
-      go: (next) => { view = next; auto.update({ view, patActive: false }); },
-    });
-    auto.update({ view, patActive: false });
-    while (started === null) await clock.advance(10);
-    await clock.advance(5_000 - (clock.now() - started));
-    expect(clock.now() - started).toBe(5_000);
-    expect(view).toBe('family');
-    auto.stop();
-  });
-
-  test('zone: an older answer that lands after a newer one never undoes it', async () => {
-    const clock = fakeClock();
-    const answers: ((view: ZoneModeView) => void)[] = [];
-    let view = 'day' as WallView;
-    const auto = createWallAutoView({
-      now: clock.now, schedule: clock.schedule, cancel: clock.cancel,
-      loadZone: () => new Promise<ZoneModeView>((resolve) => { answers.push(resolve); }),
-      go: (next) => { view = next; auto.update({ view, patActive: false }); },
-    });
-    auto.update({ view, patActive: false });
-    await clock.advance(WALL_ZONE_POLL_MS);
-    expect(answers).toHaveLength(2);
-    // The second read answers first: the session is running.
-    answers[1]!(runningAt(clock.now()));
-    await flush();
-    expect(view).toBe('family');
-    // The first read's old answer arrives late and must not hand the wall back.
-    answers[0]!(IDLE);
-    await flush();
-    expect(view).toBe('family');
-    expect(auto.zoneOn()).toBe(true);
-    auto.stop();
-  });
-
-  test('zone: a failed read keeps what the wall last knew', async () => {
-    let fail = false;
-    const clock = fakeClock();
-    let view = 'day' as WallView;
-    const auto = createWallAutoView({
-      now: clock.now, schedule: clock.schedule, cancel: clock.cancel,
-      loadZone: async () => { if (fail) throw new Error('down'); return runningAt(clock.now()); },
-      go: (next) => { view = next; auto.update({ view, patActive: false }); },
-    });
-    auto.update({ view, patActive: false });
-    await clock.advance(WALL_ZONE_POLL_MS);
-    expect(view).toBe('family');
-    fail = true;
-    await clock.advance(3 * WALL_ZONE_POLL_MS);
-    expect(view).toBe('family');
-    auto.stop();
-  });
-});
-
 // ── the views, rendered ──────────────────────────────────────────────────────
 
-const BOARD: TasksBoard = {
-  day: '2026-11-21',
-  current_part: 'afternoon',
-  lists: [
-    { id: 'u-nora', name: 'Nora', glyph: '🦊', items: [{ id: 't1', name: 'Feed the dogs', picture: '🐕', part: 'afternoon', done: false, flame: false, your_turn: false } as never] },
-    { id: 'u-eli', name: 'Eli', glyph: '🐢', items: [{ id: 't2', name: 'Make the bed', picture: '🛏️', part: 'afternoon', done: true, flame: false, your_turn: false } as never] },
+const BOARD: HomeSchoolBoard = {
+  state: 'ok',
+  date: '2026-11-21',
+  kids: [
+    { id: 'k-nora', name: 'Nora', username: 'nora', user_id: 'u-nora', points: { balance: 40, total_earned: 120, level: 3, streak: 4 }, tasks: [{ id: 't1', title: 'Feed the dogs', points: 5, status: 'Todo' }] },
+    { id: 'k-eli', name: 'Eli', username: 'eli', user_id: 'u-eli', points: { balance: 12, total_earned: 30, level: 1, streak: 0 }, tasks: [{ id: 't2', title: 'Make the bed', points: 3, status: 'Approved' }] },
   ],
 };
 
@@ -245,7 +121,7 @@ const PANEL = {
     owlery: { flights: [{ to: 'Leo' }], broadcasts: [] },
     copywork: { assignments: [{ id: 'c1', user_id: 'u-eli', name: 'Eli', glyph: '🐢', reps_done: 1, reps_assigned: 3 }] },
     christmas: { edition: 2026, familyNumber: 4 },
-    tasks: BOARD,
+    homeschool: BOARD,
     scriptorium: { people: [{ id: 'u-nora', name: 'Nora', glyph: '🦊', due: 3, mastered: 12, studied_today: { reviews: 5, minutes: 4 } }], verse: { reference: 'John 3:16', text: 'For God so loved the world.' } },
     typing: { week: '2026-W47', top: [{ name: 'Nora', gain: 4 }] },
     telly: { now: '2026-11-21T16:00:00.000Z', day: '2026-11-21', playing: [], pool: null, plex: { configured: true, reachable: true }, line: 'Nothing on the Telly.' },
@@ -324,13 +200,15 @@ describe('ISC-33 THE DAY opens today\'s calendar with the Pensieve\'s photos and
   });
 });
 
-describe('ISC-32 FAMILY opens the tasks board for every child, ticking behind her PIN', () => {
-  test('family: the full board, every child, a PIN on each face, and the second page', () => {
+describe('ISC-32 FAMILY opens every kid\'s HomeSchool tasks, ticked with a tap (no PIN)', () => {
+  test('family: every kid\'s column with her jobs, no PIN anywhere, and the second page', () => {
     const html = render('family');
-    expect(html).toContain('aria-label="Tasks board"');
-    expect(html).toContain('Open Nora’s list with a PIN');
-    expect(html).toContain('Open Eli’s list with a PIN');
-    expect(html).toContain('Tap your face, then your PIN, to tick your list.');
+    expect(html).toContain('class="wall-school-board"');
+    expect(html).toContain('data-kid="k-nora"');
+    expect(html).toContain('data-kid="k-eli"');
+    expect(html).toContain('Feed the dogs');
+    expect(html).toContain('Make the bed');
+    expect(html).not.toContain('PIN');
     expect(html).toContain('aria-label="The Remembrall"');
     expect(html).toContain('3 <small>due</small>');
     expect(html).toContain('5 · 4 min');
@@ -343,39 +221,19 @@ describe('ISC-32 FAMILY opens the tasks board for every child, ticking behind he
     expect(html).toMatch(/aria-pressed="true"[^>]*data-wall-page="tasks"[^>]*><span>Tasks<\/span><small>showing<\/small>/);
     expect(html).toMatch(/aria-pressed="false"[^>]*data-wall-page="more"[^>]*><span>[^<]+<\/span><small>tap to show<\/small>/);
   });
-});
 
-describe('ISC-21 a ring tapped on the home board opens her list behind her PIN', () => {
-  test('pin: FAMILY opened for a girl shows her PIN pad over the board, at the first paint', () => {
+  test('family: a ring tapped on the home board opens the board on the Tasks page, with no PIN pad', () => {
     const html = render('family', PANEL, 'u-eli');
-    expect(html).toContain('tasks-pin');
-    expect(html).toMatch(/tasks-pin[^]*Eli/);
-    // The board under the PIN pad cannot be reached while it is up.
-    expect(html).toMatch(/class="tasks-board-base" inert=""/);
-    // Her list is not open: that needs her PIN.
-    expect(html).not.toContain('tasks-open');
-  });
-
-  test('pin: a ring that names nobody on the board opens the board as usual', () => {
-    expect(focusTarget(BOARD, 'u-nobody')).toBeNull();
-    expect(focusTarget(BOARD, null)).toBeNull();
-    expect(focusTarget(null, 'u-eli')).toBeNull();
-    expect(focusTarget(BOARD, 'u-eli')).toEqual({ id: 'u-eli', name: 'Eli', glyph: '🐢' });
-    const html = render('family', PANEL, 'u-nobody');
-    expect(html).not.toContain('tasks-pin');
-  });
-
-  test('pin: the same TasksWall without a focus, or on the old page, opens no PIN', () => {
-    const plain = renderToStaticMarkup(createElement(TasksWall, { initial: BOARD, compact: true }));
-    expect(plain).not.toContain('tasks-pin');
-    expect(plain).toContain('tasks-panel-block');
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-wall-page="tasks"/);
+    expect(html).toContain('data-kid="k-eli"');
+    expect(html).not.toContain('PIN');
   });
 });
 
 describe('ISC-13 each block behind a door is on that door', () => {
   const marks: Record<string, string> = {
     calendar: 'class="cal-panel"', pensieve: 'class="pv-panel"', devotions: 'class="bread-panel"', grocery: 'panel-groceries',
-    owlery: 'ow-panel-post', copywork: 'quill-panel', christmas: 'data-christmas-wall', tasks: 'aria-label="Tasks board"',
+    owlery: 'ow-panel-post', copywork: 'quill-panel', christmas: 'data-christmas-wall', homeschool: 'class="wall-school-board"',
     scriptorium: 'wall-remembrall', typing: 'typing', telly: 'telly-panel', map: 'map-panel-full',
   };
   test('reachable: every door names its blocks from the contract, and draws each one', () => {
@@ -558,32 +416,12 @@ describe('ISC-2 behind FAMILY: whole rows, the rest counted in words or paged', 
     }
   });
 
-  test('on the wall the board counts what it hides; on phones and desks the board is as it was', () => {
-    const wall = renderToStaticMarkup(createElement(TasksWall, { initial: BOARD, hosted: true }));
-    expect(wall).toMatch(/aria-label="Tasks board" data-wall-fit=""/);
-    // Before a measure has run, nothing is hidden yet: the button reads as it always has.
-    expect(wall).toContain('Tap my face to open ›');
-    const desk = renderToStaticMarkup(createElement(TasksWall, { initial: BOARD }));
-    expect(desk).not.toContain('data-wall-fit');
-    expect(desk).toMatch(/class="tasks-board-items" tabindex="0"/);
-    expect(desk).toContain('Tap my face to open ›');
-  });
-
-  test('on the wall no card and no open list scrolls, and the hidden rows really go', () => {
-    expect(VIEWS_CSS).toMatch(/\.tasks-wall-hosted \[hidden\] \{ display: none !important; \}/);
-    expect(VIEWS_CSS).toMatch(/\.tasks-wall-hosted \.tasks-board-items \{ overflow: clip;/);
-    expect(VIEWS_CSS).toMatch(/\.tasks-wall-hosted \.tasks-overlay:has\(\.tasks-open\) \{[^}]*overflow: clip;/);
-    expect(VIEWS_CSS).toMatch(/\.tasks-wall-hosted \.tasks-wall-work:has\(> \.tasks-open\) \{ max-height: none; overflow: clip;/);
-    expect(VIEWS_CSS).toMatch(/\.tasks-wall-hosted \.tasks-open-sheet \{[^}]*max-height: none; overflow: clip;/);
-    const source = readFileSync(new URL('../client/src/screens/TasksWall.tsx', import.meta.url), 'utf8');
-    expect(source).toContain('data-wall-list-more=""');
-    expect(source).toContain('paged={hosted}');
-  });
-
-  test('ISC-4 her open list: every box a finger ticks is 64 px, and the paging button 72', () => {
-    expect(VIEWS_CSS).toMatch(/\.tasks-wall-hosted \.tasks-open \.tasks-check\.btn,\s*\n\.tasks-wall-hosted \.tasks-open \.tasks-picture \{ width: 64px; height: 64px; \}/);
-    expect(VIEWS_CSS).toMatch(/\.tasks-wall-hosted \.tasks-open \.tasks-steps summary \{[^}]*min-height: 64px;/);
-    expect(VIEWS_CSS).toMatch(/\.tasks-wall-hosted \.tasks-list-more\.btn \{[^}]*min-height: 72px;/);
+  test('on the wall a kid\'s column shows whole rows up to its budget and counts the rest in words', () => {
+    const many = { ...BOARD, kids: [{ ...BOARD.kids[0]!, tasks: Array.from({ length: SCHOOL_ROWS + 3 }, (_, n) => ({ id: `t${n}`, title: `Job ${n + 1}`, points: 1, status: 'Todo' as const })) }] };
+    const html = renderToStaticMarkup(createElement(WallSchool, { board: many, focusKid: null, onTick: async () => {} }));
+    expect(html.match(/class="wall-school-row"/g)).toHaveLength(SCHOOL_ROWS);
+    expect(html).toContain('+3 more in HomeSchool');
+    expect(html).not.toContain(`Job ${SCHOOL_ROWS + 1}`);
   });
 
   test('ISC-4 behind THE HOUSE: the floor switch and the spells keep 64 px at any zoom', () => {

@@ -4,7 +4,7 @@ import { usePensieveTurn, wallSlides } from '../../screens/PensieveWall.tsx';
 import { WallHeader } from './WallHeader.tsx';
 import { TodayCard } from './TodayCard.tsx';
 import { MusicCard } from './MusicCard.tsx';
-import { TasksCard } from './TasksCard.tsx';
+import { SchoolCard } from './SchoolCard.tsx';
 import { PhotoCard } from './PhotoCard.tsx';
 import { VerseCard } from './VerseCard.tsx';
 import { Dock } from './Dock.tsx';
@@ -22,7 +22,7 @@ import '../wall-places.css';
  *
  * The board's new places (places.ts, run ISA wall-kit): the
  * weather and the Timer control in the header, the faces and the dinner on
- * Today, the balances and a countdown on Tasks, and the family's note pinned
+ * Today, the kids' HomeSchool points and a countdown on Tasks, and the family's note pinned
  * beside the photo. Each is drawn only while its lane is on, and the dinner
  * only on a day that has one, the faces only once a face is chosen, the
  * countdown only on a day with one to come (wallPlacesToday); the shell names those that are
@@ -69,7 +69,7 @@ export function HomeBoard({
       <TodayCard calendar={blocks?.calendar} now={now} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
       <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} />
-      <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
+      <SchoolCard board={blocks?.homeschool} onKid={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />
       <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />

@@ -1,3 +1,6 @@
+import { ingressHaUser, ingressPath, markIngress, viaIngress, userForHa } from './ha-ingress.ts';
+import { HA_STATE_COOKIE, haAuthorizeUrl, haLoginOn, haUserFromCode, originOf, syncHaUsers } from './ha-users.ts';
+import { ingressDocument } from './ingress-shim.ts';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { ankiMark } from './modules/scriptorium/anki-state.ts';
 import { studySwitched } from './modules/scriptorium/study/state.ts';
@@ -20,6 +23,7 @@ import {
   listUsers,
   login,
   logout,
+  openSession,
   requireScope,
   resolveActor,
   sessionIdFor,
@@ -172,7 +176,8 @@ function checkOrigin(req: Request): void {
   if (req.method === 'GET' || req.method === 'HEAD') return;
   const origin = req.headers.get('origin');
   if (!origin) return; // non-browser client (an agent with a bearer token)
-  const host = req.headers.get('host');
+  // Through the HA sidebar the page is on Home Assistant's address, which HA's proxy names in X-Forwarded-Host.
+  const host = (viaIngress(req) && req.headers.get('x-forwarded-host')) || req.headers.get('host');
   try {
     if (new URL(origin).host !== host) throw forbidden('cross-site request refused');
   } catch {
@@ -202,11 +207,14 @@ async function handle(
 
   const url = new URL(req.url);
   const path = url.pathname;
+  markIngress(req, ip);
 
   try {
     if (path === '/healthz' && (req.method === 'GET' || req.method === 'HEAD')) {
       return json({ ok: true });
     }
+    // Home Assistant's login page sends the browser back here from its own address; the state cookie guards it.
+    if (path === '/api/auth/ha/start' || path === '/api/auth/ha/callback') return await haSignIn(db, req, url, ip, secure);
     if (path.startsWith('/api/')) {
       const site = req.headers.get('sec-fetch-site');
       if (site === 'same-site' || site === 'cross-site') throw forbidden('cross-origin API request refused');
@@ -220,10 +228,56 @@ async function handle(
     // look, so someone who picked Evergreen never flashes Fireside first.
     // Text files on the allowlist go out compressed (smooth pass ISC-64);
     // the document, images, and the API above are untouched.
-    return encodeStatic(req, staticFile(path, CLIENT_DIST, () => houseSeason(db, documentViewer(db, req, path, new Date())).theme));
+    return encodeStatic(req, staticFile(path, CLIENT_DIST, () => houseSeason(db, documentViewer(db, req, path, new Date())).theme, ingressPath(req)));
   } catch (err) {
     return errorResponse(err);
   }
+}
+
+/**
+ * "Sign in with Home Assistant" on a plain browser tab (ha-users.ts): `start`
+ * sends the browser to HA's login page with a one-time state in a cookie, and
+ * `callback` checks that state, asks HA who signed in, and opens a Burrow
+ * session for the person linked to that HA user. Every outcome lands back on
+ * the sign-in page, named in `?signin=` when it went wrong.
+ */
+async function haSignIn(db: DB, req: Request, url: URL, ip: string, secure: boolean): Promise<Response> {
+  if (!haLoginOn() || req.method !== 'GET') throw notFound('no such route');
+  const stateCookie = (value: string, maxAge: number) =>
+    `${HA_STATE_COOKIE}=${value}; Path=/api/auth/ha; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+  const back = (outcome: string | null, cookies: string[] = []) => {
+    const headers = new Headers({ location: outcome ? `/?signin=${outcome}` : '/', 'cache-control': 'no-store' });
+    for (const cookie of [stateCookie('', 0), ...cookies]) headers.append('set-cookie', cookie);
+    return new Response(null, { status: 302, headers });
+  };
+  if (url.pathname === '/api/auth/ha/start') {
+    const state = crypto.randomUUID().replaceAll('-', '');
+    return new Response(null, {
+      status: 302,
+      headers: { location: haAuthorizeUrl(originOf(req, secure), state), 'set-cookie': stateCookie(state, 600), 'cache-control': 'no-store' },
+    });
+  }
+  const sent = url.searchParams.get('state') ?? '';
+  const kept = (req.headers.get('cookie') ?? '').split(/;\s*/).find((c) => c.startsWith(`${HA_STATE_COOKIE}=`))?.slice(HA_STATE_COOKIE.length + 1) ?? '';
+  const code = url.searchParams.get('code') ?? '';
+  if (!sent || sent !== kept || !code) return back('ha_expired');
+  let haUser: string;
+  try {
+    haUser = await haUserFromCode(code, originOf(req, secure));
+  } catch (error) {
+    console.warn(`ha sign-in: ${error instanceof Error ? error.message : String(error)}`);
+    return back('ha_failed');
+  }
+  let user = userForHa(db, haUser);
+  if (!user) {
+    // Someone added to HA since the last sync: link again before saying no.
+    await syncHaUsers(db).catch(() => 0);
+    user = userForHa(db, haUser);
+  }
+  if (!user) return back('ha_unlinked');
+  const cookie = openSession(db, user, req.headers.get('user-agent'), secure);
+  audit(db, { kind: 'user', user, scopes: [] }, 'session.login', user.id, { via: 'home-assistant', ip });
+  return back(null, [cookie]);
 }
 
 async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean): Promise<Response> {
@@ -336,7 +390,18 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
       : null;
 
   if (path === '/api/session' && req.method === 'GET') {
-    if (actor.kind !== 'user') return json({ user: null });
+    // How this person can sign in: Home Assistant's login page, and whether HA's sidebar already said who they are.
+    // Sent only when HA sign-in or the sidebar is on, so a house without them answers exactly as before.
+    const signIn = haLoginOn() || viaIngress(req)
+      ? {
+        sign_in: {
+          ha: haLoginOn(),
+          ingress: viaIngress(req),
+          ...(viaIngress(req) && ingressHaUser(req) && actor.kind !== 'user' ? { unlinked: true } : {}),
+        },
+      }
+      : {};
+    if (actor.kind !== 'user') return json({ user: null, ...signIn });
     const { id, name, glyph, role, slug } = actor.user;
     return json({
       user: {
@@ -352,6 +417,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
       }),
       season: houseSeason(db, { userId: id, family: role !== 'guest', today: new Date() }),
       branding: readBranding(),
+      ...signIn,
       ...(impersonating ? { impersonating } : {}),
     });
   }
@@ -531,7 +597,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     // pronoun stay server-side; the roster's shape is unchanged.
     return json(
       namePeople(db, listUsers(db).filter((user) => user.role !== 'guest'), actorPerson(actor))
-        .map(({ secret_hash: _drop, pronoun: _pronoun, called: _called, ...rest }) => rest),
+        .map(({ secret_hash: _drop, pronoun: _pronoun, called: _called, ha_user_id: _ha, ...rest }) => rest),
     );
   }
 
@@ -663,7 +729,7 @@ export function stampTheme(html: string, theme: string): string {
   );
 }
 
-export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => string = () => EVERYDAY.theme): Response {
+export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => string = () => EVERYDAY.theme, ingressPrefix = ''): Response {
   if (!existsSync(clientRoot)) {
     return new Response(
       'The Burrow client is not built yet.\n\n  cd ~/code/burrow && bun run build\n',
@@ -684,11 +750,11 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
   const rawHtml = ext === '.html' ? stampTheme(readFileSync(target, 'utf8'), theme()) : null;
   const body =
     rawHtml !== null
-      ? rawHtml.replace(/<html\b[^>]*>/i, (tag) =>
+      ? ingressDocument(rawHtml.replace(/<html\b[^>]*>/i, (tag) =>
           /\sdata-tz="[^"]*"/i.test(tag)
             ? tag.replace(/\sdata-tz="[^"]*"/i, ` data-tz="${houseTimeZone()}"`)
             : tag.replace(/>$/, ` data-tz="${houseTimeZone()}">`),
-        )
+        ), ingressPrefix)
       : readFileSync(target);
   return new Response(body, {
     headers: {

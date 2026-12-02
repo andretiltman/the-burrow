@@ -138,17 +138,12 @@ export async function resetFamily(
       const issued = await issueSecrets(db);
       const credentialsPath = initialCredentialsPath(dbPath);
       const branding = readBranding(usedConfigPath);
-      const config = readFamilyConfig(usedConfigPath);
-      const pinLines = config.members
-        .filter((m) => m.pin)
-        .map((m) => `${m.name.padEnd(16)} PIN ${m.pin}`);
       const body =
         `${branding.houseName} — first-run sign-ins, generated ${now()}\n\n` +
         `Deliver these passwords securely, then delete this file. They are hashed in the database;\n` +
         `this is the only plain copy. Change any of them with:\n` +
         `  bun server/seed.ts --set-secret <name> <secret>\n\n` +
-        issued.join('\n') +
-        (pinLines.length ? `\n\nWall PINs:\n${pinLines.join('\n')}\n` : '\n');
+        issued.join('\n') + '\n';
       mkdirSync(dirname(credentialsPath), { recursive: true });
       writeFileSync(credentialsPath, body, { mode: 0o600 });
       return { backupPath, credentialsPath, issued, configPath: usedConfigPath };
@@ -173,15 +168,10 @@ if (import.meta.main) {
       console.log(`Archived previous database → ${backupPath}`);
     }
     console.log(
-      `Seeded ${branding.houseName} from ${configPath} (${config.members.length} family members, ${branding.coinName} enabled).`,
+      `Seeded ${branding.houseName} from ${configPath} (${config.members.length} family members).`,
     );
     console.log(`\nCredentials written to ${credentialsPath}:\n`);
     for (const line of issued) console.log(`  ${line}`);
-    const pins = config.members.filter((m) => m.pin);
-    if (pins.length) {
-      console.log('\nWall PINs:');
-      for (const m of pins) console.log(`  ${m.name.padEnd(16)} ${m.pin}`);
-    }
   } catch (err) {
     console.error((err as Error).message);
     process.exit(1);

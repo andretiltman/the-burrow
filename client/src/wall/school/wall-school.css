@@ -1,0 +1,106 @@
+/* HomeSchool on the wall (var/mockup-homeschool.html, approved 2026-12-02).
+   The cards paint cream, so their words take --ink*; the "not answering"
+   pane sits on the ground, so its words take --on-*. Nothing transitions. */
+
+/* ---- the points pill, under a name on the home card and in a column's head ---- */
+.wall-pts {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; padding: 4px 16px 4px 10px; border-radius: 999px;
+  background-image: linear-gradient(180deg, var(--kit-koin-1), var(--kit-koin-2));
+  box-shadow: inset 0 -3px 0 var(--kit-koin-edge), 0 0 0 1.5px var(--line-soft);
+  font-size: 26px; font-weight: 700; line-height: 1.3; color: var(--gold-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.wall-pts::before { content: "★"; font-size: 24px; color: var(--gold); }
+
+/* ---- the home card: the Tasks card's box and grid (wall.css), a little tighter so the pill fits ---- */
+.wall-school .wall-ring { width: 132px; height: 132px; margin-bottom: 8px; }
+.wall-school .wall-ring::before { inset: 12px; }
+.wall-school .wall-girl-count { font-size: 24px; line-height: 1.2; }
+.wall-school .wall-tasks-none small { display: block; margin-top: 14px; font-size: 24px; color: var(--ink-2); }
+.wall-school .wall-tasks-foot, .wall-school > .wall-place[data-place="countdown"] { margin-top: auto; }
+/* Four to six kids: two rows of smaller rings, pills kept. 27.5 label + 16 + 2 x 226.4 + 14 gap + 77.9 foot = 588.2 of 636. */
+.wall-school[data-rows="2"] .wall-girls { gap: 14px 4px; margin-top: 16px; }
+.wall-school[data-rows="2"] .wall-ring { width: 104px; height: 104px; margin-bottom: 6px; }
+.wall-school[data-rows="2"] .wall-ring::before { inset: 10px; }
+.wall-school[data-rows="2"] .wall-ring i { font-size: 48px; }
+.wall-school[data-rows="2"] .wall-girl b { font-size: 32px; }
+.wall-school[data-rows="2"] .wall-pts { margin-top: 4px; font-size: 22px; padding: 2px 12px 2px 8px; }
+/* Seven or more: wall.css's three-row rings, and no room for the pills. */
+.wall-school:is([data-rows="3"], [data-rows="4"]) .wall-pts { display: none; }
+
+/* ---- FAMILY → Tasks ---- */
+.wall-school-board { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 28px; }
+.wall-school-board[data-cols="1"] { --cols: 1; }
+.wall-school-board[data-cols="2"] { --cols: 2; }
+.wall-school-board[data-cols="4"] { --cols: 4; }
+.wall-school-col {
+  position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: clip; box-sizing: border-box;
+  padding: 24px 26px; border-radius: 8px; background: var(--surface); color: var(--ink);
+  box-shadow: 0 0 0 2px var(--line), 0 0 0 8px var(--wall-shade-1), 0 18px 40px var(--wall-shade-2);
+}
+.wall-school-col::before { content: ""; position: absolute; inset: 9px; border: 1.5px solid var(--line-soft); border-radius: 4px; pointer-events: none; }
+.wall-school-who { flex: none; display: flex; align-items: center; gap: 20px; padding-bottom: 18px; border-bottom: 1.5px solid var(--surface-3); }
+.wall-school-who .wall-ring { width: 104px; height: 104px; margin: 0; flex: none; }
+.wall-school-who .wall-ring::before { inset: 10px; }
+.wall-school-who .wall-ring i { font-size: 48px; }
+.wall-school-who .wall-ring[data-done="true"] { background: var(--gold); }
+.wall-school-who > div { flex: 1; min-width: 0; }
+.wall-school-who h2 { margin: 0; font-size: 42px; font-weight: 600; line-height: 1.05; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wall-school-who p { margin: 6px 0 0; font-size: 22px; color: var(--ink-2); white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wall-school-who .wall-pts { flex: none; margin: 0; font-size: 32px; padding: 6px 20px 6px 14px; }
+.wall-school-who .wall-pts::before { font-size: 30px; }
+/* Four kids: narrower columns, so the head and the ask tighten (the words stay 20 px or more). */
+.wall-school-board[data-cols="4"] { gap: 22px; }
+.wall-school-board[data-cols="4"] .wall-school-col { padding: 22px 20px; }
+.wall-school-board[data-cols="4"] .wall-school-who { gap: 14px; }
+.wall-school-board[data-cols="4"] .wall-school-who .wall-ring { width: 84px; height: 84px; }
+.wall-school-board[data-cols="4"] .wall-school-who .wall-ring::before { inset: 8px; }
+.wall-school-board[data-cols="4"] .wall-school-who .wall-ring i { font-size: 40px; }
+.wall-school-board[data-cols="4"] .wall-school-who h2 { font-size: 36px; }
+.wall-school-board[data-cols="4"] .wall-school-who .wall-pts { font-size: 26px; padding: 4px 14px 4px 10px; }
+.wall-school-board[data-cols="4"] .wall-school-who .wall-pts::before { font-size: 24px; }
+.wall-school-board[data-cols="4"] .wall-school-ask { gap: 10px; }
+.wall-school-board[data-cols="4"] .wall-school-ask button { font-size: 24px; padding: 0 8px; }
+.wall-school-board[data-cols="4"] .wall-school-ask .is-yes { flex: 1.5; }
+
+.wall-school-rows { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; }
+.wall-school-row { border-bottom: 1.5px solid var(--surface-3); }
+.wall-school-row-head {
+  appearance: none; width: 100%; margin: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 18px; min-height: 84px; padding: 0 6px; box-sizing: border-box;
+  font-size: 30px; line-height: 1.15; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.wall-school-row-head:disabled { cursor: default; color: inherit; }
+.wall-school-row-head:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.wall-school-box {
+  flex: none; width: 60px; height: 60px; border-radius: 12px; display: grid; place-items: center; box-sizing: border-box;
+  border: 3px solid var(--ink-2); background: var(--surface); font-size: 34px; font-weight: 700; color: var(--ink);
+}
+.wall-school-title { flex: 1; min-width: 0; }
+.wall-school-title span { display: block; overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
+.wall-school-title small { display: block; margin-top: 2px; font-size: 21px; color: var(--ink-2); }
+.wall-school-pts { flex: none; font-size: 24px; font-weight: 700; color: var(--gold-ink); font-variant-numeric: tabular-nums; }
+.wall-school-row[data-s="pending"] .wall-school-box { border-color: var(--gold); background: var(--surface-2); color: var(--gold-ink); }
+.wall-school-row[data-s="approved"] .wall-school-box { border-color: var(--gold); background: var(--gold); color: var(--surface); }
+.wall-school-row[data-s="approved"] .wall-school-title span { color: var(--ink-2); }
+.wall-school-row[data-s="rejected"] .wall-school-box { border-color: var(--accent); color: var(--accent-ink); }
+.wall-school-row[data-s="rejected"] .wall-school-title small { color: var(--accent-ink); font-weight: 700; }
+.wall-school-row[data-s="ask"] { margin: 6px -10px; padding: 14px 16px 18px; border: 3px solid var(--accent); border-radius: 12px; background: var(--surface-2); }
+.wall-school-row[data-s="ask"] .wall-school-row-head { min-height: 64px; padding: 0; cursor: default; }
+.wall-school-row[data-s="ask"] .wall-school-title span { white-space: normal; font-weight: 600; }
+.wall-school-ask { display: flex; gap: 14px; margin-top: 14px; }
+.wall-school-ask button {
+  flex: 1; min-height: 76px; border-radius: 12px; font: inherit; font-size: 30px; font-weight: 700; box-sizing: border-box; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.wall-school-ask .is-yes { border: 0; background: var(--accent); color: var(--surface); }
+.wall-school-ask .is-no { border: 2px solid var(--ink-2); background: var(--surface); color: var(--ink); }
+.wall-school-ask button:disabled { cursor: default; background: var(--disabled-bg); color: var(--disabled-ink); }
+.wall-school-more { margin: auto 0 0; padding-top: 14px; font-size: 22px; color: var(--ink-2); text-align: center; }
+.wall-school-more.is-problem { color: var(--accent-ink); font-weight: 700; }
+.wall-school-none { margin: 0; padding-top: 34px; font-size: 32px; line-height: 1.3; color: var(--ink); }
+
+.wall-school-lost {
+  position: absolute; inset: 0; display: grid; place-content: center; padding: 40px; text-align: center;
+  border: 2px solid var(--line); border-radius: 14px; background-color: var(--bg-2);
+}
+.wall-school-lost p { margin: 0; max-width: 1100px; font-size: 40px; line-height: 1.3; color: var(--on-bg); }

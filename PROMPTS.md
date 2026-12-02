@@ -14,13 +14,13 @@ Copy and paste this prompt first to have your AI interview you one question at a
 Read AGENTS.md and data/family.json first. I want you to customize The Burrow for my family.
 
 Interview me ONE question at a time (wait for my answer before asking the next):
-1. Ask what we want to call our house portal (houseName, e.g. "The Smith House"), our moving-photo newspaper (dailyTitle, e.g. "The Daily Smith"), and our kids' chore reward currency (coinName, e.g. "Smith Stars" or "Burrow Koin").
-2. Ask me to list each person in our household (name, whether they are a parent or child, birthday YYYY-MM-DD for automatic 60-day countdowns, pronouns her/him, and a 4-digit wall PIN for the kitchen dashboard).
-3. Ask what screen(s) we plan to use (e.g. an iPad on the counter, a browser tab, an Android tablet, or a 1080p wall touchscreen) and what daily chores and coin rewards we want seeded for the kids.
+1. Ask what we want to call our house portal (houseName, e.g. "The Smith House"), and our moving-photo newspaper (dailyTitle, e.g. "The Daily Smith").
+2. Ask me to list each person in our household (name, whether they are a parent or child, birthday YYYY-MM-DD for automatic 60-day countdowns, and pronouns her/him). Kids are matched to HomeSchool by username (then by name), so use the same usernames there.
+3. Ask what screen(s) we plan to use (e.g. an iPad on the counter, a browser tab, an Android tablet, or a 1080p wall touchscreen) and whether we run HomeSchool for the kids' tasks and points (its URL and integration key go in `BURROW_HOMESCHOOL_URL` / `BURROW_HOMESCHOOL_KEY`).
 4. Ask which features we want to use right away in standalone local mode vs. any external apps we eventually want to connect.
 
 After I answer all four questions:
-- Write our personal family roster, titles, coinName, and default starter tasks/rewards to `data/family.local.json` (which is gitignored and preferred by `server/seed.ts` so public GitHub forks never commit real children's names, birthdays, or PINs!). Leave tracked `data/family.json` as the generic demo template.
+- Write our personal family roster, and titles to `data/family.local.json` (which is gitignored and preferred by `server/seed.ts` so public GitHub forks never commit real children's names or birthdays!). Leave tracked `data/family.json` as the generic demo template.
 - Stop the running Burrow server if it is currently running, then run `bun run reset-family --yes` so our old demo database is checkpointed, archived, and reseeded cleanly with our new family accounts and PINs.
 - Validate everything by running:
 bun run verify-custom
@@ -79,7 +79,7 @@ Read AGENTS.md (specifically Section 2: "The module contract" and Section 5: "CS
 I want to build a brand-new module for our Burrow called: [DESCRIBE YOUR MODULE IDEA HERE].
 
 Follow the module contract step by step:
-1. Design the SQLite schema following the "shared content, per-person state" pattern (shared items in one table, per-person interactions keyed by `user_id`, e.g. `tasks_events`, `tasks_koin`, `music_hearts`, `music_home_speakers`, `owlery_note_sheets`).
+1. Design the SQLite schema following the "shared content, per-person state" pattern (shared items in one table, per-person interactions keyed by `user_id`, e.g. `verse_state`, `review_state`, `music_hearts`, `music_home_speakers`, `owlery_note_sheets`).
 2. Create `server/modules/<id>/index.ts` implementing `BurrowModule` (`id`, `title`, `nav`, `migrations`, `routes`, `panelApi`, `widget`, `panel`, `exportContent`, `restore`).
 3. Ensure every non-GET mutating handler calls `audit(db, ...)` and reads request bodies through `ctx.body` (`readRequestBody`).
 4. Register the module in `server/modules/index.ts` (`MODULES`), add `'<id>:keeper'` to `KEEPER_SCOPES` in `server/auth.ts` and `scopeOptions` in `server/admin.ts`, and place its door in `client/src/nav.ts` (`NAV_GROUPS` + `NAV_ICON`).
@@ -111,7 +111,7 @@ bun run verify-custom
 
 ## Prompt 6: Optional Voice Assistant & Home Assistant Wiring
 
-If you want to connect Home Assistant, whole-house Zone Mode chore timers, or a local voice satellite ("Hey Pat"), paste this prompt:
+If you want to connect Home Assistant or a local voice satellite ("Hey Pat"), paste this prompt:
 
 ```text
 Read docs/VIDEO-577-BUILD.md, examples/video-577-pi-and-ha/home-assistant/pat-and-zone-mode.yaml, and .env.example.
@@ -120,11 +120,11 @@ I want to wire up optional Home Assistant and/or voice assistant controls for ou
 
 Interview me briefly to ask:
 1. What is our Burrow server's LAN IP/port and our Home Assistant URL?
-2. Which Home Assistant entities do we want to connect first (e.g. our weather entity for `BURROW_WEATHER_ENTITY`, room lights/media players for the Map, speaker entities for `script.zone_mode`, or an Assist voice satellite for Pat's 3 voice webhooks and Zone Mode start)?
+2. Which Home Assistant entities do we want to connect first (e.g. our weather entity for `BURROW_WEATHER_ENTITY`, room lights/media players for the Map, or an Assist voice satellite for Pat's 3 voice webhooks)?
 
 Then:
 - Generate a customized copy of `examples/video-577-pi-and-ha/home-assistant/pat-and-zone-mode.yaml` (in `var/ha-burrow-package.yaml`) pre-filled with my Burrow LAN URL and my Home Assistant speaker/light entity IDs.
-- Show me the exact `.env` variables to uncomment in `.env` (including `BURROW_WALL_NETS`, `BURROW_HASS_URL`, `BURROW_WEATHER_ENTITY`, `BURROW_ZONE_MODE_SCRIPT`, `BURROW_PAT_USERNAME`, and `BURROW_PAT_TOKEN_ID`).
+- Show me the exact `.env` variables to uncomment in `.env` (including `BURROW_WALL_NETS`, `BURROW_HASS_URL`, `BURROW_WEATHER_ENTITY`, `BURROW_PAT_USERNAME`, and `BURROW_PAT_TOKEN_ID`).
 - If I am setting up a Raspberry Pi kiosk, verify the Pi scripts with `bash examples/video-577-pi-and-ha/wall/setup-pi.sh --dry-run` and run:
 bun run verify-custom
 ```

@@ -11,7 +11,6 @@ import {
 } from './modules/scriptorium/index.ts';
 import { did, now, slugify } from './lib/ids.ts';
 import { setSecret } from './auth.ts';
-import { seedTasks } from './modules/tasks/seed.ts';
 
 function repoRoot(): string {
   return resolve(import.meta.dir, '..');
@@ -66,24 +65,19 @@ export type SeedUser = {
   deck: boolean;
   pronoun?: 'him' | 'her' | null;
   called?: string;
-  pin?: string;
-  earnsKoin?: boolean;
+  /** The Home Assistant person entity this person signs in as; `person.<username>` when unset. */
+  haPerson?: string;
 };
 
 export type FamilyConfig = {
   houseName: string;
   dailyTitle: string;
-  coinName: string;
   members: SeedUser[];
-  zones: [string, string[]][];
-  habits: [string, number, number][];
-  shop: [string, number][];
 };
 
 export type HouseBranding = {
   houseName: string;
   dailyTitle: string;
-  coinName: string;
 };
 
 export function readFamilyConfig(configPath = resolveFamilyConfigPath()): FamilyConfig {
@@ -93,7 +87,6 @@ export function readFamilyConfig(configPath = resolveFamilyConfigPath()): Family
   return {
     houseName: typeof raw.houseName === 'string' && raw.houseName.trim() ? raw.houseName.trim() : 'The Burrow',
     dailyTitle: typeof raw.dailyTitle === 'string' && raw.dailyTitle.trim() ? raw.dailyTitle.trim() : 'The Daily Burrow',
-    coinName: typeof raw.coinName === 'string' && raw.coinName.trim() ? raw.coinName.trim() : 'Burrow Koin',
     members: (raw.members ?? []).map((m, idx) => {
       const pronoun = normalizePronoun(m.pronoun);
       return {
@@ -108,13 +101,9 @@ export function readFamilyConfig(configPath = resolveFamilyConfigPath()): Family
         deck: m.deck ?? true,
         ...(pronoun ? { pronoun } : {}),
         ...(m.called ? { called: m.called } : {}),
-        ...(m.pin ? { pin: m.pin } : {}),
-        ...(m.earnsKoin !== undefined ? { earnsKoin: m.earnsKoin } : {}),
+        ...(typeof m.haPerson === 'string' && m.haPerson.trim() ? { haPerson: m.haPerson.trim() } : {}),
       };
     }),
-    zones: raw.zones ?? [],
-    habits: raw.habits ?? [],
-    shop: raw.shop ?? [],
   };
 }
 
@@ -123,7 +112,6 @@ export function readBranding(configPath?: string): HouseBranding {
   return {
     houseName: process.env.BURROW_HOUSE_NAME?.trim() || cfg.houseName,
     dailyTitle: process.env.BURROW_DAILY_TITLE?.trim() || cfg.dailyTitle,
-    coinName: process.env.BURROW_COIN_NAME?.trim() || cfg.coinName,
   };
 }
 
@@ -173,7 +161,6 @@ export function seedUsers(db: DB): void {
         .run(pronoun ?? 'her', u.called ?? null, userId(u.name));
     }
   }
-  seedTasks(db);
 }
 
 // Whole descriptions, notes, needs and answers intentionally trim outer whitespace;

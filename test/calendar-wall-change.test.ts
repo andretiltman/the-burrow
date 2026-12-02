@@ -26,7 +26,7 @@ const change = { title: 'Pancake brunch', day: picnic().day, all_day: false, sta
 async function added() {
   const h = wallHouse({ allow: true });
   configureWall();
-  expect((await (await h.add(picnic(), { session: h.pin('Nora') })).json()).state).toBe('saved');
+  expect((await (await h.add(picnic(), { person: h.person('Nora') })).json()).state).toBe('saved');
   return h;
 }
 const writes = (h: ReturnType<typeof wallHouse>) => h.google.calls.filter((c) => c.method === 'PATCH' || c.method === 'DELETE');
@@ -39,11 +39,11 @@ describe('the wall changes and removes only what it added (ISC-65)', () => {
     h.app.db.query(`INSERT INTO calendar_events (id, feed_id, title, location, all_day, start_at, end_at, start_date, end_date, updated_at)
       VALUES ('family:phoneevent123', 'family', 'Library day', NULL, 0, ?, ?, NULL, NULL, ?)`).run(Date.now(), Date.now() + 1, new Date().toISOString());
     const before = h.google.calls.length;
-    const session = h.pin('Alex', true);
+    const session = h.person('Alex');
     const aims = ['family:phoneevent123', `family:${wallIdFor('never-added-key-1')}`, `work:${ID}`, ID];
     for (const aim of aims) {
-      expect((await h.wall('PATCH', path(aim), { session, body: change })).status, aim).toBe(403);
-      expect((await h.wall('DELETE', path(aim), { session })).status, aim).toBe(403);
+      expect((await h.wall('PATCH', path(aim), { person: session, body: change })).status, aim).toBe(403);
+      expect((await h.wall('DELETE', path(aim), { person: session })).status, aim).toBe(403);
     }
     expect(h.google.calls.length).toBe(before);
     expect(mirror(h)).toContain('Library day');
@@ -52,24 +52,24 @@ describe('the wall changes and removes only what it added (ISC-65)', () => {
   test('an event without the wall\'s mark on Google is refused, with no change sent', async () => {
     const h = await added();
     h.google.events.set(ID, { ...h.google.events.get(ID)!, source: undefined });
-    const body = await (await h.wall('DELETE', path(), { session: h.pin('Nora') })).json();
+    const body = await (await h.wall('DELETE', path(), { person: h.person('Nora') })).json();
     expect(body.state).toBe('not_removed');
     expect(writes(h)).toEqual([]);
     expect(state(h)).toBe('saved');
   });
 });
 
-describe('behind the adder\'s PIN or a parent\'s (ISC-64)', () => {
+describe('by the adder or a parent (ISC-64)', () => {
   test('another girl is refused; the adder and a parent may change it, with If-Match and only summary, start and end', async () => {
     const h = await added();
-    expect((await h.wall('PATCH', path(), { session: h.pin('Leo'), body: change })).status).toBe(403);
+    expect((await h.wall('PATCH', path(), { person: h.person('Leo'), body: change })).status).toBe(403);
     expect(writes(h)).toEqual([]);
-    const body = await (await h.wall('PATCH', path(), { session: h.pin('Nora'), body: change })).json();
+    const body = await (await h.wall('PATCH', path(), { person: h.person('Nora'), body: change })).json();
     expect(body).toMatchObject({ state: 'changed', event: { title: 'Pancake brunch', added_by: { name: 'Nora' } } });
     const patch = writes(h)[0]!;
     expect(patch.bodyKeys).toEqual(['end', 'start', 'summary']);
     expect(mirror(h)).toEqual(['Pancake brunch']);
-    const parent = await (await h.wall('PATCH', path(), { session: h.pin('Sam', true), body: { ...change, title: 'Pancake lunch' } })).json();
+    const parent = await (await h.wall('PATCH', path(), { person: h.person('Sam'), body: { ...change, title: 'Pancake lunch' } })).json();
     expect(parent.state).toBe('changed');
     expect(h.audits().filter((a) => a.action === 'calendar.wall.change').map((a) => a.meta)).toEqual([
       '{"via":"wall","outcome":"changed"}', '{"via":"wall","outcome":"changed"}',
@@ -93,7 +93,7 @@ describe('behind the adder\'s PIN or a parent\'s (ISC-64)', () => {
       return answer;
     });
     for (const [method, body] of [['PATCH', change], ['DELETE', undefined]] as const) {
-      const answer = await (await h.wall(method, path(), { session: h.pin('Nora'), body })).json();
+      const answer = await (await h.wall(method, path(), { person: h.person('Nora'), body })).json();
       expect(answer.words).toBe('It changed on a phone. Look again.');
     }
     expect(ifMatch).toEqual(['"1"', '"phone-1"']);
@@ -104,11 +104,11 @@ describe('behind the adder\'s PIN or a parent\'s (ISC-64)', () => {
 describe('removing (ISC-146, the wall half of ISC-68 and ISC-141)', () => {
   test('a removal sends DELETE with If-Match; the row becomes a tombstone, the mirror forgets it, a replay says already removed', async () => {
     const h = await added();
-    const body = await (await h.wall('DELETE', path(), { session: h.pin('Nora') })).json();
+    const body = await (await h.wall('DELETE', path(), { person: h.person('Nora') })).json();
     expect(body).toMatchObject({ state: 'removed', words: 'Removed from the family calendar.' });
     expect(writes(h).map((c) => c.method)).toEqual(['DELETE']);
     expect([state(h), mirror(h)]).toEqual(['removed', []]);
-    const again = await (await h.wall('DELETE', path(), { session: h.pin('Nora') })).json();
+    const again = await (await h.wall('DELETE', path(), { person: h.person('Nora') })).json();
     expect(again).toMatchObject({ state: 'removed', words: 'Already removed.' });
     expect(writes(h)).toHaveLength(1);
     expect(h.audits().filter((a) => a.action === 'calendar.wall.remove').map((a) => a.meta)).toEqual(['{"via":"wall","outcome":"removed"}']);
@@ -118,7 +118,7 @@ describe('removing (ISC-146, the wall half of ISC-68 and ISC-141)', () => {
     for (const method of ['DELETE', 'PATCH'] as const) {
       const h = await added();
       h.google.events.delete(ID);
-      const body = await (await h.wall(method, path(), { session: h.pin('Nora'), body: method === 'PATCH' ? change : undefined })).json();
+      const body = await (await h.wall(method, path(), { person: h.person('Nora'), body: method === 'PATCH' ? change : undefined })).json();
       expect(body.state).toBe(method === 'DELETE' ? 'removed' : 'gone');
       expect(writes(h)).toEqual([]);
       expect([state(h), mirror(h)]).toEqual(['removed', []]);
@@ -131,7 +131,7 @@ describe('removing (ISC-146, the wall half of ISC-68 and ISC-141)', () => {
       for (const method of ['PATCH', 'DELETE'] as const) {
         const h = await added();
         h.google.events.set(ID, { ...h.google.events.get(ID)!, ...extra });
-        const res = await h.wall(method, path(), { session: h.pin('Nora'), body: method === 'PATCH' ? change : undefined });
+        const res = await h.wall(method, path(), { person: h.person('Nora'), body: method === 'PATCH' ? change : undefined });
         expect(res.status).toBe(409);
         expect((await res.json()).words).toBe('It became a repeating event or has guests. Change it on a phone.');
         expect(writes(h)).toEqual([]);
@@ -143,11 +143,11 @@ describe('removing (ISC-146, the wall half of ISC-68 and ISC-141)', () => {
   test('a lost removal is removed when the event is gone, and "not sure" when it is still there', async () => {
     const gone = await added();
     gone.google.answer = (call) => (call.method === 'DELETE' ? (gone.google.events.delete(ID), 'lost') : undefined);
-    expect((await (await gone.wall('DELETE', path(), { session: gone.pin('Nora') })).json()).state).toBe('removed');
+    expect((await (await gone.wall('DELETE', path(), { person: gone.person('Nora') })).json()).state).toBe('removed');
     cleanupWall();
     const there = await added();
     there.google.answer = (call) => (call.method === 'DELETE' ? 'lost' : undefined);
-    const res = await there.wall('DELETE', path(), { session: there.pin('Nora') });
+    const res = await there.wall('DELETE', path(), { person: there.person('Nora') });
     expect(res.status).toBe(202);
     expect(await res.json()).toMatchObject({ state: 'not_sure', words: 'Not sure it was removed. Look again in a minute.' });
     expect(state(there)).toBe('saved');
@@ -163,9 +163,9 @@ describe('removing (ISC-146, the wall half of ISC-68 and ISC-141)', () => {
       h.google.events.set(ID, { ...event, summary: (body as { summary: string }).summary, start: at('10:00:00'), end: at('11:30:00'), etag: '"2"' });
       return 'lost';
     };
-    expect((await (await h.wall('PATCH', path(), { session: h.pin('Nora'), body: change })).json()).state).toBe('changed');
+    expect((await (await h.wall('PATCH', path(), { person: h.person('Nora'), body: change })).json()).state).toBe('changed');
     h.google.answer = (call) => (call.method === 'PATCH' ? 'lost' : undefined);
-    const res = await h.wall('PATCH', path(), { session: h.pin('Nora'), body: { ...change, title: 'Pancake supper' } });
+    const res = await h.wall('PATCH', path(), { person: h.person('Nora'), body: { ...change, title: 'Pancake supper' } });
     expect((await res.json()).state).toBe('not_sure');
   });
 
@@ -173,10 +173,10 @@ describe('removing (ISC-146, the wall half of ISC-68 and ISC-141)', () => {
     const h = await added();
     h.app.db.query('UPDATE calendar_wall_setting SET allow_adds = 0').run();
     const before = h.google.calls.length;
-    expect((await (await h.wall('DELETE', path(), { session: h.pin('Nora') })).json()).state).toBe('not_removed');
+    expect((await (await h.wall('DELETE', path(), { person: h.person('Nora') })).json()).state).toBe('not_removed');
     h.app.db.query('UPDATE calendar_wall_setting SET allow_adds = 1').run();
     h.app.db.query("UPDATE calendar_feeds SET state = 'paused' WHERE id = 'family'").run();
-    expect((await (await h.wall('PATCH', path(), { session: h.pin('Nora'), body: change })).json()).state).toBe('not_changed');
+    expect((await (await h.wall('PATCH', path(), { person: h.person('Nora'), body: change })).json()).state).toBe('not_changed');
     expect(h.google.calls.length).toBe(before);
   });
 });
@@ -214,7 +214,7 @@ describe('concurrency and tombstone guards (polish)', () => {
         listedBeforeDelete = true;
         // Now delete on Google and run wall DELETE which triggers openEdit -> markGone.
         h.google.events.delete(ID);
-        const goneRes = await h.wall('DELETE', path(), { session: h.pin('Nora') });
+        const goneRes = await h.wall('DELETE', path(), { person: h.person('Nora') });
         expect((await goneRes.json()).state).toBe('removed');
         return res;
       }
@@ -246,7 +246,7 @@ describe('concurrency and tombstone guards (polish)', () => {
       }
       return res;
     });
-    const res1 = await h1.wall('PATCH', path(), { session: h1.pin('Nora'), body: change });
+    const res1 = await h1.wall('PATCH', path(), { person: h1.person('Nora'), body: change });
     expect(res1.status).toBe(409);
     expect((await res1.json()).state).toBe('gone');
     expect(state(h1)).toBe('removed');
@@ -274,7 +274,7 @@ describe('concurrency and tombstone guards (polish)', () => {
       }
       return orig2(input, init);
     });
-    const res2 = await h2.wall('PATCH', path(), { session: h2.pin('Nora'), body: change });
+    const res2 = await h2.wall('PATCH', path(), { person: h2.person('Nora'), body: change });
     expect((await res2.json()).state).toBe('not_changed');
     expect(mirror(h2)).toEqual(['Newer phone-wall edit']);
   });

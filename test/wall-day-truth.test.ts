@@ -44,11 +44,11 @@ describe('another day', () => {
     season: { name: 'base' },
     blocks: {
       calendar: calendarFor('2026-11-21', [timed('soccer', '2026-11-21', '2026-11-21T17:00:00Z', '2026-11-21T19:00:00Z', 'Soccer games', '11:00 AM')]),
-      tasks: {
-        day: '2026-11-21',
-        current_part: 'morning',
-        lists: [
-          { id: 'u-nora', name: 'Nora', glyph: '🦊', items: [{ id: 't1', name: 'Feed the dogs', picture: '🐕', part: 'morning', done: true, flame: false, your_turn: false } as never] },
+      homeschool: {
+        state: 'ok',
+        date: '2026-11-21',
+        kids: [
+          { id: 'k-nora', name: 'Nora', username: 'nora', user_id: 'u-nora', points: { balance: 40, total_earned: 40, level: 2, streak: 3 }, tasks: [{ id: 't1', title: 'Feed the dogs', points: 5, status: 'Approved' }] },
         ],
       },
       devotions: { plan: 'Gospel of John', day: 3, of: 21, display: 'Acts 16', question: 'Who came by night?', faces: [{ id: 'u-nora', name: 'Nora', glyph: '🦊', read: true }], paused: false },
@@ -73,7 +73,8 @@ describe('another day', () => {
     const html = home(todaysPanel(SATURDAY_PANEL, SUNDAY), SUNDAY);
     for (const words of YESTERDAY) expect(html, words).not.toContain(words);
     expect(html).toContain('The calendar is not on the wall');
-    expect(html).toContain('No task lists are on the wall today');
+    // Saturday's HomeSchool board is withheld: the Tasks card draws no kid from it.
+    expect(html).toContain('HomeSchool is not on the wall today');
     expect(html).not.toContain('data-wall-ring');
     // The photo card says it does not hold the day's photos, and opens nothing.
     expect(html).toContain('The family photos are not on the wall');
@@ -98,7 +99,8 @@ describe('another day', () => {
     expect(day).not.toContain('data-photo-open');
     expect(day).toContain('Groceries · 2 needed');
     const family = renderToStaticMarkup(createElement(WallViewHost, { view: 'family', panel: shown, reload: async () => {}, onHome: () => {}, focusPerson: null }));
-    expect(family).toContain('No task lists are on the wall today.');
+    expect(family).toMatch(/HomeSchool isn(&#x27;|')t answering/);
+    expect(family).not.toContain('data-kid=');
   });
 
   test('another day: "none today" in the photo pane only from a read of today that has none', () => {

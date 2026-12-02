@@ -192,7 +192,7 @@ describe('stamps and scroll memory', () => {
       window.addEventListener('popstate', (event) => nav.popped(event, () => {}));
       nav.install({ go });
       go('/owlery'); tab.scrollY = 600;
-      go('/tasks');
+      go('/homeschool');
       go('/remembrall');
       go('/');
       go('/grocery');
@@ -208,8 +208,8 @@ describe('stamps and scroll memory', () => {
     const moves = JSON.parse(probe.stdout.toString()) as Array<{ visit: number; direction: string; scrollTo: number; motion: boolean }>;
     expect(moves.map((m) => [m.direction, m.scrollTo, m.motion])).toEqual([
       ['forward', 0, true],    // / → /owlery: later in the bar
-      ['back', 0, true],       // /owlery → /tasks: earlier in the bar
-      ['back', 0, true],       // /tasks → /remembrall
+      ['back', 0, true],       // /owlery → /homeschool: earlier in the bar
+      ['back', 0, true],       // /homeschool → /remembrall
       ['back', 0, true],       // /remembrall → /
       ['forward', 0, true],    // / → /grocery: not a bar door
       ['back', 0, false],      // a Back the app did not start plays no motion (ISC-49)
@@ -247,7 +247,7 @@ describe('ruling 6: the door already showing', () => {
     const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8');
     const body = app.slice(app.indexOf('  function go(next: string) {'), app.indexOf('  function loadSession() {'));
     expect(body.indexOf('if (showingAlready(next)) return;')).toBeGreaterThan(0);
-    expect(body).toContain('push(next, () => { setPath(window.location.pathname); setScreenGen((n) => n + 1); });');
+    expect(body).toContain('push(next, () => { setPath(appPath()); setScreenGen((n) => n + 1); });');
   });
 });
 

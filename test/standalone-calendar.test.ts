@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { openDb } from '../server/db.ts';
 import { collectExport } from '../server/export.ts';
-import { rid, sha256 } from '../server/lib/ids.ts';
+import { rid } from '../server/lib/ids.ts';
 import { peopleInDb } from '../server/lib/restore.ts';
 import { TextNormalization } from '../server/lib/text.ts';
 import { calendar } from '../server/modules/calendar/index.ts';
@@ -65,12 +65,9 @@ function freshApp(label: string) {
   return app;
 }
 
-function wallPinSession(app: ReturnType<typeof createApp>, name: string, parent = false): string {
-  const token = crypto.randomUUID() + crypto.randomUUID();
-  app.db
-    .query('INSERT INTO tasks_wall_sessions (token_hash, user_id, by_person, parent, expires_at) VALUES (?, ?, ?, ?, ?)')
-    .run(sha256(token), userId(name), userId(name), parent ? 1 : 0, Date.now() + 60_000);
-  return token;
+/** The face picked on the wall's Add page: the person's id, sent as `X-Burrow-Wall-Person` (no PIN). */
+function wallPerson(name: string): string {
+  return userId(name);
 }
 
 describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (ISC-51, F01, F03)', () => {
@@ -104,13 +101,13 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
     const panelRes = await app.fetch(new Request('http://burrow.local/api/panel'), '127.0.0.1');
     const todayDate = ((await panelRes.json()) as { blocks: { calendar: { date: string } } }).blocks.calendar.date;
 
-    const noraSession = wallPinSession(app, 'Nora', false);
+    const noraSession = wallPerson('Nora');
     const addTimedRes = await app.fetch(
       new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-burrow-wall-session': noraSession,
+          'x-burrow-wall-person': noraSession,
         },
         body: JSON.stringify({
           key: 'standalone-export-timed-0001',
@@ -138,7 +135,7 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-burrow-wall-session': noraSession,
+          'x-burrow-wall-person': noraSession,
         },
         body: JSON.stringify({
           key: 'standalone-export-allday-0002',
@@ -191,13 +188,13 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
     const panelRes = await app.fetch(new Request('http://burrow.local/api/panel'), '127.0.0.1');
     const todayDate = ((await panelRes.json()) as { blocks: { calendar: { date: string } } }).blocks.calendar.date;
 
-    const session = wallPinSession(app, 'Nora', false);
+    const session = wallPerson('Nora');
     const createRes = await app.fetch(
       new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-burrow-wall-session': session,
+          'x-burrow-wall-person': session,
         },
         body: JSON.stringify({
           key: 'standalone-sync-keep-0001',
@@ -239,22 +236,22 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
     ).toBe('Local Family Board Game Night');
   });
 
-  test('editing (PATCH) and removing (DELETE) a standalone event with the adder or parent PIN succeeds locally', async () => {
+  test('editing (PATCH) and removing (DELETE) a standalone event by the adder or a parent succeeds locally', async () => {
     process.env.BURROW_DEMO_MODE = 'off';
     const app = freshApp('edit-delete');
     const panelRes = await app.fetch(new Request('http://burrow.local/api/panel'), '127.0.0.1');
     const todayDate = ((await panelRes.json()) as { blocks: { calendar: { date: string } } }).blocks.calendar.date;
 
-    const noraSession = wallPinSession(app, 'Nora', false);
-    const leoSession = wallPinSession(app, 'Leo', false);
-    const alexParentSession = wallPinSession(app, 'Alex', true);
+    const noraSession = wallPerson('Nora');
+    const leoSession = wallPerson('Leo');
+    const alexParentSession = wallPerson('Alex');
 
     const createRes = await app.fetch(
       new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-burrow-wall-session': noraSession,
+          'x-burrow-wall-person': noraSession,
         },
         body: JSON.stringify({
           key: 'standalone-edit-delete-0001',
@@ -278,7 +275,7 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
         method: 'PATCH',
         headers: {
           'content-type': 'application/json',
-          'x-burrow-wall-session': leoSession,
+          'x-burrow-wall-person': leoSession,
         },
         body: JSON.stringify({
           title: 'Waffle Breakfast',
@@ -298,7 +295,7 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
         method: 'PATCH',
         headers: {
           'content-type': 'application/json',
-          'x-burrow-wall-session': noraSession,
+          'x-burrow-wall-person': noraSession,
         },
         body: JSON.stringify({
           title: 'Waffle Brunch',
@@ -330,7 +327,7 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
       new Request(`http://burrow.local/api/panel/m/calendar/wall/events/${encodedId}`, {
         method: 'DELETE',
         headers: {
-          'x-burrow-wall-session': alexParentSession,
+          'x-burrow-wall-person': alexParentSession,
         },
       }),
       '127.0.0.1',

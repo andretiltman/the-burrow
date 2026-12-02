@@ -890,6 +890,11 @@ details[open] > :is(.disclosure, .tk-summary)::after,
   color: var(--ink-2);
 }
 .signin .field::placeholder { color: var(--ink-2); opacity: 1; }
+/* "Use a Burrow password instead": words on the page's ground, under Home Assistant's button. */
+.signin .linkish {
+  display: block; min-height: var(--tap-target); margin: 10px auto 0; padding: 0 8px;
+  border: 0; background: none; color: var(--on-bg-2); font: inherit; text-decoration: underline; cursor: pointer;
+}
 
 .field {
   width: 100%; padding: 14px; margin-top: 14px;
@@ -5153,7 +5158,7 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   padding: clamp(18px, 2.4vw, 36px);
   background-color: var(--surface);
   background-image:
-    url('/map/parchment.webp'),
+    var(--parchment, url('/map/parchment.webp')),
     radial-gradient(ellipse at 12% 6%, var(--parch-stain), transparent 60%),
     radial-gradient(ellipse at 88% 94%, var(--parch-stain), transparent 60%),
     linear-gradient(var(--surface), var(--surface-2));

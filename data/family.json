@@ -1,7 +1,6 @@
 {
   "houseName": "The Burrow",
   "dailyTitle": "The Daily Burrow",
-  "coinName": "Burrow Koin",
   "members": [
     {
       "name": "Alex",
@@ -36,9 +35,7 @@
       "blurb": "Explorer",
       "sort": 10,
       "deck": true,
-      "pronoun": "her",
-      "pin": "1111",
-      "earnsKoin": true
+      "pronoun": "her"
     },
     {
       "name": "Leo",
@@ -49,9 +46,7 @@
       "blurb": "Builder",
       "sort": 20,
       "deck": true,
-      "pronoun": "him",
-      "pin": "2222",
-      "earnsKoin": true
+      "pronoun": "him"
     },
     {
       "name": "Nora",
@@ -62,9 +57,7 @@
       "blurb": "Artist",
       "sort": 30,
       "deck": true,
-      "pronoun": "her",
-      "pin": "3333",
-      "earnsKoin": true
+      "pronoun": "her"
     },
     {
       "name": "Eli",
@@ -75,27 +68,7 @@
       "blurb": "Little one",
       "sort": 40,
       "deck": false,
-      "pronoun": "him",
-      "pin": "4444",
-      "earnsKoin": true
+      "pronoun": "him"
     }
-  ],
-  "zones": [
-    ["Kitchen", ["Maya"]],
-    ["Living Room", ["Leo"]],
-    ["Dining Room", ["Nora"]],
-    ["Playroom", ["Eli"]],
-    ["Entry & Porch", ["Maya"]],
-    ["Study", ["Leo"]]
-  ],
-  "habits": [
-    ["Make your bed", 1, 2],
-    ["Brush your teeth", 2, 2],
-    ["Read 20 minutes", 1, 5]
-  ],
-  "shop": [
-    ["Movie night pick", 15],
-    ["Stay up 30 min late", 20],
-    ["Ice cream outing", 35]
   ]
 }

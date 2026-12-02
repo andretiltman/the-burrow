@@ -6,8 +6,7 @@
  * guest's token, a parent's keeper token and a girl's token are refused; the
  * public door is refused; an address outside the wall's own networks is refused;
  * each unset setting closes the door; a token with one scope too many (or too
- * few) is refused. Pat's Zone Mode token is a different token bound to a parent,
- * and the Zone Mode routes answer it as before.
+ * few) is refused.
  *
  * Every name, dish, trip and network here is made up.
  */
@@ -19,7 +18,6 @@ import { PAT_HOUSE_SCOPES, patDoor, refusePatHouseToken } from '../server/lib/pa
 import { ensureFeeds } from '../server/modules/calendar/feeds.ts';
 import { MODULES } from '../server/modules/index.ts';
 import { seedUsers, userId } from '../server/seed.ts';
-import { cleanupZone, zoneHouse } from './fixtures/zone.ts';
 
 const SETTINGS = ['BURROW_PAT_TOKEN_ID', 'BURROW_PAT_USERNAME', 'BURROW_WALL_NETS', 'BURROW_TZ'] as const;
 const saved = Object.fromEntries(SETTINGS.map((key) => [key, process.env[key]]));
@@ -273,26 +271,3 @@ for (const door of DOORS) {
     });
   });
 }
-
-describe("Pat's Zone Mode token is untouched by the gate", () => {
-  afterEach(cleanupZone);
-
-  test('with the gate switched on, the parent-bound Zone Mode token works Zone Mode as before and opens no voice door', async () => {
-    const h = zoneHouse();
-    const house = createUser(h.app.db, { name: 'Pat House __fixture__', username: PAT_USERNAME, role: 'guest', auth_kind: 'password', glyph: 'P' });
-    setGrants(h.app.db, house.id, ['calendar', 'grocery']);
-    const patHouse = mintToken(h.app.db, 'Pat house', [...PAT_HOUSE_SCOPES], house.id);
-    Object.assign(process.env, { BURROW_PAT_TOKEN_ID: patHouse.id, BURROW_PAT_USERNAME: PAT_USERNAME, BURROW_WALL_NETS: '127.0.0.1' });
-    const zone = h.token('Pat', ['tasks:read', 'tasks:write', 'tasks:keeper'], 'Sam');
-    for (const action of ['start', 'extend', 'restart', 'stop'] as const) {
-      const res = await h.bearer(zone, `/api/m/tasks/zone-mode/${action}`, 'POST');
-      expect(res.status, action).toBe(200);
-      expect((await res.json() as { ok: boolean }).ok, action).toBe(true);
-    }
-    expect((await (await h.bearer(zone, '/api/m/tasks/zone-mode')).json() as { can_control: boolean }).can_control).toBe(true);
-    // The Zone Mode token is not Pat's house token, so no voice door opens to it.
-    for (const door of DOORS) expect((await h.bearer(zone, door.path, 'POST', door.body)).status, door.path).toBe(403);
-    // And Pat's house token reaches no Zone Mode control: Tasks is family-only.
-    expect((await h.bearer(patHouse.token, '/api/m/tasks/zone-mode/start', 'POST')).status).toBe(403);
-  });
-});

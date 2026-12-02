@@ -254,6 +254,5 @@ describe('App wiring (§1.8)', () => {
     const inPlace = signOut.slice(signOut.indexOf('  function signedOutInPlace() {'));
     expect(inPlace).toMatch(/^ {2}function signedOutInPlace\(\) \{\n\s*identify\(null\);\n/);   // first (§1.8)
     expect(inPlace.indexOf('identify(null);')).toBeLessThan(inPlace.indexOf('push('));
-    expect(app).toContain("onLeave={() => back('/tasks/family', go)}");
   });
 });

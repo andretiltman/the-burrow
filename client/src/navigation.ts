@@ -6,6 +6,7 @@
 // bar or history.state (ISC-89). Nothing here touches window, document or history at import time; every export is a
 // no-op, or degrades to the plain behaviour, where history.pushState is not a function (the hand-built test windows).
 
+import { appPath } from './base.ts';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { beginVisit, identityEpoch, keptStats } from './kept.ts';
@@ -841,7 +842,7 @@ export function pageOffset(): number {
 // ── opened things (§8) ───────────────────────────────────────────────────────────────────────────────────────────
 
 function onPanel(): boolean {
-  return typeof window !== 'undefined' && window.location.pathname.startsWith('/panel');
+  return typeof window !== 'undefined' && appPath().startsWith('/panel');
 }
 
 /** `before`: the list's offset read while it still showed (useOpened's render), since this runs after the commit

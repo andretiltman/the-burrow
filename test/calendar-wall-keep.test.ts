@@ -161,7 +161,7 @@ describe('through a real sync and the wall\'s own add', () => {
       return undefined;
     };
     const syncing = tick(h.app.db, Date.now());
-    const body = await (await h.add(picnic(), { session: h.pin('Nora') })).json();
+    const body = await (await h.add(picnic(), { person: h.person('Nora') })).json();
     await syncing;
     expect(body.state).toBe('saved');
     expect(titles(h)).toEqual(['Pancake picnic']);
@@ -170,7 +170,7 @@ describe('through a real sync and the wall\'s own add', () => {
   test('a saved event missing from a later list is kept through the family key\'s get, which never sees the mark', async () => {
     const h = wallHouse({ allow: true });
     configureWall();
-    await h.add(picnic(), { session: h.pin('Nora') });
+    await h.add(picnic(), { person: h.person('Nora') });
     h.app.db.query('UPDATE calendar_wall_writes SET answered_at = answered_at - 10000000').run();
     h.google.answer = (call) => (call.url.startsWith(`${EVENTS}?singleEvents`) ? Response.json({ items: [] }) : undefined);
     await tick(h.app.db, Date.now());
@@ -239,7 +239,7 @@ describe('the independent review of H1 (calendar-h1-review.md)', () => {
     // Also test settleDue settling an interrupted in-flight removal when Google no longer has the event.
     const h2 = wallHouse({ allow: true });
     configureWall();
-    const res = await h2.add(picnic(), { session: h2.pin('Nora') });
+    const res = await h2.add(picnic(), { person: h2.person('Nora') });
     const addedId = (await res.json()).id.slice('family:'.length);
     // Simulate interrupted removal (Google deleted it, process crashed before finishEdit).
     h2.google.events.delete(addedId);

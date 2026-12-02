@@ -163,34 +163,30 @@ export function wallHouse(opts: { connected?: boolean; allow?: boolean } = {}) {
   }
   if (opts.allow) app.db.query('UPDATE calendar_wall_setting SET allow_adds = 1').run();
 
-  const pin = (name: string, parent = false) => {
-    const token = crypto.randomUUID() + crypto.randomUUID();
-    app.db.query('INSERT INTO tasks_wall_sessions (token_hash, user_id, by_person, parent, expires_at) VALUES (?, ?, ?, ?, ?)')
-      .run(sha256(token), userId(name), userId(name), parent ? 1 : 0, Date.now() + 60_000);
-    return token;
-  };
+  /** The face picked on the Add page: the person's id, sent as `X-Burrow-Wall-Person` (no PIN). */
+  const person = (name: string) => userId(name);
   const cookie = (name: string) => {
     const raw = `${rid('wallsid')}${crypto.randomUUID().replaceAll('-', '')}`;
     app.db.query('INSERT INTO sessions (id, user_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)')
       .run(sha256(raw), userId(name), new Date().toISOString(), new Date(Date.now() + 3_600_000).toISOString(), 'wall-write-test');
     return `${COOKIE}=${raw}`;
   };
-  const add = (body: Record<string, unknown>, opts2: { session?: string; ip?: string; headers?: Record<string, string> } = {}) =>
+  const add = (body: Record<string, unknown>, opts2: { person?: string; ip?: string; headers?: Record<string, string> } = {}) =>
     app.fetch(new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...(opts2.session ? { 'x-burrow-wall-session': opts2.session } : {}), ...opts2.headers },
+      headers: { 'content-type': 'application/json', ...(opts2.person ? { 'x-burrow-wall-person': opts2.person } : {}), ...opts2.headers },
       body: JSON.stringify(body),
     }), opts2.ip ?? WALL_IP);
   /** Any calendar wall route: `/wall/events/<id>` for a change or a removal, `/wall/people` and `/wall/events` to read. */
-  const wall = (method: string, path: string, opts2: { session?: string; ip?: string; body?: unknown } = {}) =>
+  const wall = (method: string, path: string, opts2: { person?: string; ip?: string; body?: unknown } = {}) =>
     app.fetch(new Request(`http://burrow.local/api/panel/m/calendar${path}`, {
       method,
-      headers: { 'content-type': 'application/json', ...(opts2.session ? { 'x-burrow-wall-session': opts2.session } : {}) },
+      headers: { 'content-type': 'application/json', ...(opts2.person ? { 'x-burrow-wall-person': opts2.person } : {}) },
       ...(opts2.body === undefined ? {} : { body: JSON.stringify(opts2.body) }),
     }), opts2.ip ?? WALL_IP);
   const audits = () => app.db.query<{ action: string; target: string | null; meta: string | null }, []>(
     "SELECT action, target, meta FROM audit_log WHERE action LIKE 'calendar.wall.%' ORDER BY id").all();
-  return { app, google, pin, cookie, add, wall, audits };
+  return { app, google, person, cookie, add, wall, audits };
 }
 
 export function cleanupWall(): void {

@@ -8,10 +8,10 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createAnswerOrder } from '../client/src/answer-order.ts';
-import type { MapDevice, MapPanelBlock, TasksBoard } from '../client/src/api.ts';
+import type { HomeSchoolBoard, MapDevice, MapPanelBlock } from '../client/src/api.ts';
 import type { WallDoor, WallPanel, WallViewHostProps } from '../client/src/wall/contract.ts';
 import { createPanelReader } from '../client/src/wall/home/reader.ts';
-import { TasksCard } from '../client/src/wall/home/TasksCard.tsx';
+import { SchoolCard } from '../client/src/wall/home/SchoolCard.tsx';
 import { createWallHouseMap } from '../client/src/wall/views/WallHouse.tsx';
 import { WallViewHost } from '../client/src/wall/views/WallViewHost.tsx';
 import { runWallMedia } from '../client/src/wall/WallPage.tsx';
@@ -34,12 +34,13 @@ function prop(declarations: string, name: string): string | null {
   return new RegExp(`(?:^|[;\\s])${name}:\\s*([^;]+)`).exec(declarations)?.[1]?.trim() ?? null;
 }
 
-/** A tasks board with one girl who has done `done` of four. */
+/** A HomeSchool board with one kid who has ticked `done` of four. */
 function tasksPanel(done: number): WallPanel {
-  const items = [0, 1, 2, 3].map((i) => ({ id: `t${i}`, done: i < done })) as unknown as TasksBoard['lists'][number]['items'];
-  return { today: '2026-11-22T15:00:00Z', blocks: { tasks: { day: '2026-11-22', current_part: 'morning', lists: [{ id: 'u-eli', name: 'Eli', glyph: '', items }] } } } as unknown as WallPanel;
+  const tasks = [0, 1, 2, 3].map((i) => ({ id: `t${i}`, title: `Job ${i}`, points: 1, status: i < done ? 'Pending' : 'Todo' })) as HomeSchoolBoard['kids'][number]['tasks'];
+  const homeschool: HomeSchoolBoard = { state: 'ok', date: '2026-11-22', kids: [{ id: 'k-eli', name: 'Eli', username: 'eli', user_id: 'u-eli', points: { balance: 0, total_earned: 0, level: 1, streak: 0 }, tasks }] };
+  return { today: '2026-11-22T15:00:00Z', blocks: { homeschool } } as unknown as WallPanel;
 }
-const doneOf = (panel: WallPanel | undefined) => panel?.blocks.tasks?.lists[0]?.items.filter((item) => item.done).length;
+const doneOf = (panel: WallPanel | undefined) => panel?.blocks.homeschool?.kids[0]?.tasks.filter((task) => task.status !== 'Todo').length;
 
 describe('ISC-19 saved tick: the read after a save goes out at once', () => {
   test('saved tick: a reload asked while a poll is in flight reads now, shows its answer, and the older poll never replaces it', async () => {
@@ -144,7 +145,7 @@ describe('ISC-197 cold start: a door opened before the house has answered', () =
   test('cold start: when the first panel arrives the same door shows it', () => {
     const html = host('family', tasksPanel(2));
     expect(html).toContain('Eli');
-    expect(html).not.toContain('No task lists are on the wall today');
+    expect(html).not.toContain('answering');
   });
 });
 
@@ -171,8 +172,8 @@ describe('ISC-198 layers: nothing inside a door paints above Pat or a done card'
     const sheets = readdirSync(join(ROOT, 'client/src')).filter((name) => name.endsWith('.css'));
     expect(sheets.length).toBeGreaterThan(10);
     const numbers = sheets.flatMap((name) => [...source(`client/src/${name}`).matchAll(/z-index:\s*(\d+)/g)].map((m) => Number(m[1])));
-    expect(Math.max(...numbers)).toBeGreaterThanOrEqual(100);
-    expect(source('client/src/tasks.css')).toMatch(/\.tasks-overlay \{[^}]*z-index: 100;/);
+    expect(Math.max(...numbers)).toBeGreaterThan(50);
+    expect(source('client/src/pensieve.css')).toMatch(/\.pv-viewer \{[^}]*z-index: 80;/);
   });
 
   test('layers: Pat and the timers are drawn on the stage after the door host, never inside it', () => {
@@ -190,15 +191,17 @@ describe('ISC-198 layers: nothing inside a door paints above Pat or a done card'
   });
 });
 
-describe('ISC-17 tasks card: every roster up to twelve lists fits the home card', () => {
+describe('ISC-17 tasks card: every roster up to twelve kids fits the home card', () => {
   const DENSE = '.wall-tasks:is([data-rows="3"], [data-rows="4"])';
   const n = (value: string | null): number => {
     expect(value).not.toBeNull();
     return parseFloat(value!);
   };
 
-  test('tasks card: seven to twelve lists sit in three rows inside the card, names at 32 px, from the stylesheet\'s own numbers', () => {
+  test('tasks card: seven to twelve kids sit in three rows inside the card, names at 32 px, from the stylesheet\'s own numbers', () => {
     const css = source('client/src/wall/wall.css');
+    // The sum below leaves out the points pill: on three and four rows the HomeSchool card hides it.
+    expect(source('client/src/wall/school/wall-school.css')).toContain('.wall-school:is([data-rows="3"], [data-rows="4"]) .wall-pts { display: none; }');
     const card = rule(css, '.wall-tasks');
     const [padY, padX] = prop(rule(css, '.wall-card'), 'padding')!.split(/\s+/).map(parseFloat) as [number, number];
     const contentHeight = n(prop(card, 'height')) - 2 * padY;
@@ -228,10 +231,10 @@ describe('ISC-17 tasks card: every roster up to twelve lists fits the home card'
     expect((contentWidth - 3 * columnGap) / 4).toBeGreaterThanOrEqual(n(prop(ring, 'width')));
   });
 
-  test('tasks card: the card names its rows from its lists, so seven to nine read 3 and ten to twelve read 4', () => {
+  test('tasks card: the card names its rows from its kids, so seven to nine read 3 and ten to twelve read 4', () => {
     const rowsFor = (count: number) => {
-      const lists = Array.from({ length: count }, (_, i) => ({ id: `u${i}`, name: `Girl ${i}`, glyph: '', items: [] }));
-      const html = renderToStaticMarkup(createElement(TasksCard, { board: { day: '2026-11-22', current_part: 'morning', lists } as unknown as TasksBoard, onRing: () => {} }));
+      const kids = Array.from({ length: count }, (_, i) => ({ id: `k${i}`, name: `Girl ${i}`, username: `girl${i}`, user_id: null, points: { balance: 0, total_earned: 0, level: 1, streak: 0 }, tasks: [] }));
+      const html = renderToStaticMarkup(createElement(SchoolCard, { board: { state: 'ok', date: '2026-11-22', kids }, onKid: () => {} }));
       return /data-rows="(\d+)"/.exec(html)?.[1];
     };
     expect([6, 7, 9, 10, 12].map(rowsFor)).toEqual(['2', '3', '3', '4', '4']);

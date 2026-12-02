@@ -1,3 +1,4 @@
+import { appHref, appPath } from './base.ts';
 import type { ReactNode } from 'react';
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -38,10 +39,7 @@ import { RemembrallRouter } from './screens/remembrall/Router.tsx';
 import { oldRemembrallPath, remembrallDoor, switchedRemembrall } from './screens/remembrall/door.ts';
 import { Illuminator } from './screens/Illuminator.tsx';
 import { Map } from './screens/Map.tsx';
-import { Tasks } from './screens/Tasks.tsx';
-import { TasksKeeperArea } from './screens/TasksKeeper.tsx';
-import { TasksFamily } from './screens/TasksFamily.tsx';
-import { TasksWall } from './screens/TasksWall.tsx';
+import { HomeSchool } from './screens/HomeSchool.tsx';
 import { Grocery } from './screens/Grocery.tsx';
 import { Calendar } from './screens/Calendar.tsx';
 import { CalendarKeeper, canOpenCalendarKeeper } from './screens/CalendarKeeper.tsx';
@@ -91,7 +89,7 @@ export function navHrefIsActive(href: string, path: string): boolean {
       (path.startsWith('/decks/') ||
         path.startsWith('/remembrall/') ||
         path === '/illuminator')) ||
-    (['/calendar', '/tasks', '/wall-settings'].includes(href) && path.startsWith(`${href}/`))
+    (['/calendar', '/wall-settings'].includes(href) && path.startsWith(`${href}/`))
   );
 }
 
@@ -206,7 +204,7 @@ export function remembrallRedirect(location: LegacyLocation): string | null {
 function routedPath(): string {
   const redirect = remembrallRedirect(window.location);
   if (redirect) window.history.replaceState(window.history.state, '', redirect);
-  return window.location.pathname;
+  return appPath();
 }
 
 export function ImpersonationBanner({
@@ -270,10 +268,10 @@ export function App() {
   function go(next: string) {
     if (showingAlready(next)) return;
     if (doorwayNeedsHardNavigation(next)) {
-      window.location.assign(next);
+      window.location.assign(appHref(next));
       return;
     }
-    push(next, () => { setPath(window.location.pathname); setScreenGen((n) => n + 1); });
+    push(next, () => { setPath(appPath()); setScreenGen((n) => n + 1); });
   }
 
   function loadSession() {
@@ -393,7 +391,6 @@ export function App() {
   }
 
   if (path === '/panel') return <Panel />;
-  if (path === '/panel/tasks') return <TasksWall />;
 
   if (me === undefined) {
     return <div className="app"><div className="weave" /></div>;
@@ -430,14 +427,10 @@ export function App() {
       <Music key={me.id} me={me} go={go} />
     ) : path === '/pensieve' && me.role !== 'guest' ? (
       <Pensieve key={me.id} />
-    ) : path === '/tasks/family' && me.role === 'admin' ? (
-      <TasksFamily key={me.id} go={go} />
-    ) : path === '/tasks/keeper' && me.role === 'admin' ? (
-      <TasksKeeperArea key={new URLSearchParams(window.location.search).get('user') ?? ''} initialUser={new URLSearchParams(window.location.search).get('user') ?? ''} onLeave={() => back('/tasks/family', go)} />
     ) : wallSettings !== null ? (
       <WallSettings key={me.id} me={me} page={wallSettings} go={go} />
-    ) : path === '/tasks' && me.role !== 'guest' ? (
-      <Tasks me={me} go={go} />
+    ) : path === '/homeschool' && me.role !== 'guest' ? (
+      <HomeSchool key={me.id} />
     ) : path === '/grocery' ? (
       <Grocery me={me} />
     ) : path === '/calendar/keeper' && canOpenCalendarKeeper(me.role) ? (

@@ -11,7 +11,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { CalendarDayView, CalendarEvent, CalendarFeed, PensieveSlide, TasksBoard, WallPerson } from '../client/src/api.ts';
+import type { CalendarDayView, CalendarEvent, CalendarFeed, HomeSchoolBoard, PensieveSlide, WallPerson } from '../client/src/api.ts';
 import type { WallPanel } from '../client/src/wall/contract.ts';
 import { todaysPanel } from '../client/src/wall/home/reader.ts';
 import { wallMayReload } from '../client/src/wall/reload-rule.ts';
@@ -68,11 +68,12 @@ const event = (id: string, title: string, start: number, minutes = 45): Calendar
 const calendar = (events: CalendarEvent[], extra: Partial<CalendarDayView> = {}): CalendarDayView => ({
   date: DAY, events, pill: { kind: 'unknown', label: 'Dad', until: null, until_label: null, text: '' }, synced_at: at(-10).toISOString(), stale: false, feeds: [FEED], ...extra,
 });
-const board: TasksBoard = {
-  day: DAY, current_part: 'afternoon',
-  lists: ['Alma', 'Beatrix', 'Cora', 'Delia', 'Esme', 'Fern'].map((name, index) => ({
-    id: `u-${name.toLowerCase()}`, name, glyph: 'x',
-    items: Array.from({ length: 4 }, (_, n) => ({ id: `t${index}${n}`, name: 'Sweep', done: index === 2 || n < index % 3 } as never)),
+const board: HomeSchoolBoard = {
+  state: 'ok', date: DAY,
+  kids: ['Alma', 'Beatrix', 'Cora', 'Delia', 'Esme', 'Fern'].map((name, index) => ({
+    id: `k-${name.toLowerCase()}`, name, username: name.toLowerCase(), user_id: `u-${name.toLowerCase()}`,
+    points: { balance: 10 * index, total_earned: 10 * index, level: 1, streak: 0 },
+    tasks: Array.from({ length: 4 }, (_, n) => ({ id: `t${index}${n}`, title: 'Sweep', points: 1, status: index === 2 || n < index % 3 ? 'Approved' as const : 'Todo' as const })),
   })),
 };
 const NOTE = { ink: { strokes: [{ id: 'lineAAAA1', p: [[10, 10], [200, 120]], c: 'blue', w: 2 }] }, updated_at: at(-30).toISOString(), rev: 2 };
@@ -86,7 +87,7 @@ function panel(extra: { blocks?: Record<string, unknown>; today?: string } = {})
       grocery: { items: [], dinner: [{ day: DAY, dish: 'Potato soup' }] },
       map: { weather: { now: { condition: 'partlycloudy', temperature: 61.4, unit: '°F', observed_at: at(-20).toISOString(), stale: false }, forecast: [{ day: DAY, condition: 'partlycloudy', high: 64, low: 45 }], forecast_at: at(-25).toISOString() } },
       owlery: { flights: [], broadcasts: [], note: NOTE },
-      tasks: board,
+      homeschool: board,
       pensieve: { status: 'ok', asOf: at(-60).toISOString(), slides: SLIDES, people: PEOPLE, front: { rest: { ...REST_DEFAULT }, live: [] } },
       ...(extra.blocks ?? {}),
     },
@@ -137,9 +138,8 @@ describe('when it is up', () => {
       expect(run(held, after, 299).phase, hold).toBe('board');
       expect(run(held, after, 300).phase, hold).toBe('front');
     }
-    // A door, the memories viewer and Zone Mode's takeover (which moves the wall to FAMILY) all leave home,
-    // and the shell draws the front page only on home with the viewer closed (asserted in "opens").
-    expect(source('client/src/wall/views/auto-view.ts')).toContain('the wall is on FAMILY');
+    // A door and the memories viewer both leave home, and the shell draws the front page only on home with the
+    // viewer closed (asserted in "opens").
     const page = source(`${FRONT_DIR}/FrontPage.tsx`);
     expect(page).toContain('const held = useWallHeld();');
     expect(page).toContain('ringing: timers.ringing');
@@ -325,7 +325,7 @@ describe('when it is up', () => {
     }
   });
 
-  test('comes through: Pat waking, a timer ringing or starting, and Zone Mode each take the front page down at once', () => {
+  test('comes through: Pat waking, a timer ringing or starting each take the front page down at once', () => {
     const up = run(frontStart(T0), T0, 300);
     expect(frontStep(up, { kind: 'tick', at: T0 + 301_000, holds: { ...NO_HOLDS, pat: true } }).phase).toBe('board');
     expect(frontStep(up, { kind: 'tick', at: T0 + 301_000, holds: { ...NO_HOLDS, ringing: true } }).phase).toBe('board');
@@ -334,8 +334,6 @@ describe('when it is up', () => {
     // Pat and a ring are told at once, not at the next second; a new timer id is an arrival.
     expect(page).toContain('}, [patActive, held, timers.ringing]);');
     expect(page).toContain("dispatch({ kind: 'arrival', at: Date.now() })");
-    // Zone Mode's takeover moves the wall to FAMILY, and the shell unmounts the front page off home.
-    expect(source('client/src/wall/views/auto-view.ts')).toContain('the wall is on FAMILY');
     // Pat and the timers' cards are drawn after the front page, over it.
     const shell = source('client/src/wall/WallPage.tsx');
     expect(shell.indexOf('<FrontPage ')).toBeLessThan(shell.indexOf('<PatLayer />'));

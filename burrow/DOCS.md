@@ -2,16 +2,24 @@
 
 A family portal and kitchen wall dashboard.
 
-- Wall screen: `http://<home-assistant-ip>:7780/panel` (no login needed on the home network)
-- Family portal: `http://<home-assistant-ip>:7780/`. The first parent sign-in is printed in the app's **Log** tab on first start.
+- Family portal: **The Burrow** in the Home Assistant sidebar. Everyone is signed in as their own Home Assistant user; there is no separate Burrow login.
+- Wall screen: `http://<home-assistant-ip>:7780/panel` (no login needed on the home network).
+- A plain browser tab: `http://<home-assistant-ip>:7780/`, then **Sign in with Home Assistant** (set `ha_external_url` first).
+
+## Linking people to Home Assistant users
+
+Each person in The Burrow signs in as the Home Assistant user behind the person entity `person.<their Burrow username>`, e.g. `person.maya` for `maya`. To use a different person entity, add `"haPerson": "person.whoever"` to that member in `family.local.json`. Links are read from Home Assistant every 10 minutes, and again when someone new signs in. Someone whose Home Assistant user isn't linked to anyone sees a note saying so.
 
 ## Options
 
 - **timezone**: for the calendar and the day's rollover.
 - **house_name**: the name shown on the wall.
 - **demo_mode**: shows a sample family until yours is set up. Turn it off to start clean.
-- **connect_home_assistant**: lets the house map, music and weather use this Home Assistant. No token is needed.
+- **connect_home_assistant**: lets the house map, music and weather use this Home Assistant, and turns on Home Assistant sign-in. No token is needed.
 - **weather_entity**: the weather entity for the header.
+- **wall_nets**: which addresses may use the wall's buttons (tick a task, add an event, the note). `private` means any device on your home network.
+- **homeschool_url** and **homeschool_key**: your HomeSchool app's address (e.g. `http://192.168.8.21:5082`) and its integration key (`INTEGRATION_API_KEY` in HomeSchool's `.env`). The wall then shows each kid's points and today's tasks, and kids can tick tasks off there; a parent still approves them in HomeSchool. Left empty, the wall shows a sample family while demo mode is on.
+- **ha_external_url**: Home Assistant's address as your browser reaches it (e.g. `http://homeassistant.local:8123`). Needed only for **Sign in with Home Assistant** on a plain tab; the sidebar works without it.
 
 Data lives in the app's own storage, so it's kept across updates and included in Home Assistant backups.
-It doesn't open in the sidebar: The Burrow expects to be at the root of its own address.
+Burrow passwords are still printed in the app's **Log** tab on first start, as a fallback.

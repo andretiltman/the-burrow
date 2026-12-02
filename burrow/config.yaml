@@ -1,5 +1,5 @@
 name: The Burrow
-version: "0.1.0"
+version: "0.2.0"
 slug: the_burrow
 description: Family portal and kitchen wall dashboard — calendar, chores, notes, photos and a house map
 url: https://github.com/andretiltman/the-burrow
@@ -15,15 +15,27 @@ ports:
 ports_description:
   7780/tcp: "Web interface: /panel for the wall screen, / for the family portal"
 webui: http://[HOST]:[PORT:7780]/panel
+ingress: true
+ingress_port: 7780
+panel_icon: mdi:home-heart
+panel_title: The Burrow
 options:
   timezone: Africa/Johannesburg
   house_name: The Burrow
   demo_mode: true
   connect_home_assistant: true
   weather_entity: weather.forecast_home
+  wall_nets: private
+  homeschool_url: ""
+  homeschool_key: ""
+  ha_external_url: ""
 schema:
   timezone: str
   house_name: str
   demo_mode: bool
   connect_home_assistant: bool
   weather_entity: str?
+  wall_nets: str
+  homeschool_url: str?
+  homeschool_key: password?
+  ha_external_url: url?

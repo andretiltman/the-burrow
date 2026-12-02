@@ -1,3 +1,4 @@
+import { appHref } from '../base.ts';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   api,
@@ -30,10 +31,9 @@ import { Masthead, plural } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
 import { GuidedSettings } from '../GuidedSettings.tsx';
 import { KeeperMapArea } from './KeeperMap.tsx';
-import { TasksKeeperArea } from './TasksKeeper.tsx';
 import { MusicKeeperArea } from './Music.tsx';
 
-type AdminView = 'people' | 'memory' | 'map' | 'tasks' | 'stats' | 'history' | 'keys' | 'music';
+type AdminView = 'people' | 'memory' | 'map' | 'stats' | 'history' | 'keys' | 'music';
 type PersonForm = {
   name: string;
   username: string;
@@ -60,7 +60,6 @@ const AREAS: { id: AdminView; label: string; note: string }[] = [
   { id: 'memory', label: 'The Remembrall', note: 'schedules & shelves' },
   { id: 'map', label: 'The Map', note: 'rooms & live marks' },
   { id: 'music', label: 'Music', note: 'home speakers' },
-  { id: 'tasks', label: 'Tasks', note: 'family lists and habits' },
   { id: 'stats', label: 'Family activity', note: 'counts & recent work' },
   { id: 'history', label: 'Sessions & the log', note: 'devices & changes' },
   { id: 'keys', label: 'Agent keys', note: 'careful access' },
@@ -371,7 +370,6 @@ export function Admin({ remembrall }: { remembrall?: Person['remembrall'] } = {}
         <div hidden={view !== 'memory'}>{remembrall === 'decks' ? <RemembrallMoved /> : <RemembrallArea />}</div>
         <div hidden={view !== 'map'}><KeeperMapArea /></div>
         <div hidden={view !== 'music'}><MusicKeeperArea /></div>
-        <div hidden={view !== 'tasks'}><TasksKeeperArea /></div>
         <div hidden={view !== 'stats'}><ActivityStatsArea /></div>
         <div hidden={view !== 'history'}><SessionsLogArea /></div>
         <div hidden={view !== 'keys'}><AgentKeysArea /></div>
@@ -767,7 +765,7 @@ function PeopleArea() {
     setNotice(null);
     try {
       await api.impersonate(person.id);
-      window.location.assign('/');
+      window.location.assign(appHref('/'));
     } catch (error) {
       setNotice(message(error));
     } finally {
@@ -1742,7 +1740,7 @@ function SessionsLogArea() {
         <p className="label">Audit log</p>
         <form className="ad-filters" onSubmit={loadAudit}>
           <Field label="Action starts with">
-            <input value={action} placeholder="tasks." onChange={(event) => setAction(event.currentTarget.value)} />
+            <input value={action} placeholder="calendar." onChange={(event) => setAction(event.currentTarget.value)} />
           </Field>
           <Field label="Actor">
             <input value={actor} placeholder="user:…" onChange={(event) => setActor(event.currentTarget.value)} />

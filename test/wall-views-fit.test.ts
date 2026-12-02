@@ -469,19 +469,15 @@ describe('ISC-2 review read 3: focus can only land in the window on screen, and 
   });
 
   test('a pane, her sheet, her card and every box around them clip without being a scroll container, so focus never scrolls them', () => {
-    const css = readFileSync(new URL('../client/src/wall/wall-views.css', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../client/src/wall/wall-views.css', import.meta.url), 'utf8')
+      + readFileSync(new URL('../client/src/wall/school/wall-school.css', import.meta.url), 'utf8');
     const rule = (selector: string) => {
       const at = css.indexOf(`${selector} {`);
       expect(at, selector).toBeGreaterThanOrEqual(0);
       return css.slice(at, css.indexOf('}', at));
     };
-    for (const selector of [
-      '.wall-pane', '.wall-pane-view',
-      '.tasks-wall-hosted .tasks-board-items',
-      '.tasks-wall-hosted .tasks-overlay:has(.tasks-open)',
-      '.tasks-wall-hosted .tasks-wall-work:has(> .tasks-open)',
-      '.tasks-wall-hosted .tasks-open-sheet',
-    ]) {
+    // FAMILY's Tasks page is HomeSchool's columns now: each kid's column clips its rows.
+    for (const selector of ['.wall-pane', '.wall-pane-view', '.wall-school-col']) {
       expect(rule(selector), selector).toContain('overflow: clip;');
       expect(rule(selector), selector).not.toContain('overflow: hidden');
     }

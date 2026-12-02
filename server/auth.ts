@@ -1,3 +1,4 @@
+import { ingressHaUser, userForHa } from './ha-ingress.ts';
 import type { DB } from './db.ts';
 import { singleLine } from './lib/text.ts';
 import { calledValue, pronounValue, type Pronoun } from './lib/person-words.ts';
@@ -57,7 +58,7 @@ export const KEEPER_SCOPES: readonly string[] = [
   'owlery:keeper', // The Owlery — a child's owl, tended for her.
   'grocery:keeper', // Groceries — no grown-up routes today; parity.
   'calendar:keeper', // The Calendar — pause, resume, sync a feed.
-  'tasks:keeper', // Tasks — the family lists and their parent controls; never Burrow Koin's gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone.
+  'homeschool:keeper', // HomeSchool — reads the kids' points and today's jobs; approvals stay in HomeSchool.
   'map:keeper', // The Marauder's Map — the mapping and the spells.
   'music:keeper', // Music — each person's home speaker, set by a parent.
   'pensieve:keeper', // Pensieve — who is who in the photos, set by a parent.
@@ -65,7 +66,7 @@ export const KEEPER_SCOPES: readonly string[] = [
 
 export const PARENTS_ONLY_MODULES: ReadonlySet<string> = new Set();
 // Parents-only always implies family-only, including stale guest grants.
-export const FAMILY_ONLY_MODULES: ReadonlySet<string> = new Set(['music', 'pensieve', 'tasks']);
+export const FAMILY_ONLY_MODULES: ReadonlySet<string> = new Set(['music', 'pensieve', 'homeschool']);
 
 /** Grants a guest may retain; family-only modules never enter this lane. */
 export function familyGrants(ids: readonly string[]): string[] {
@@ -111,6 +112,8 @@ export type User = {
   pronoun: Pronoun;
   /** The word the children call this person by (Dad, Mom); render-only, through the name seam. */
   called: string | null;
+  /** The Home Assistant user this person signs in as (ha-users.ts); never sent to a client. */
+  ha_user_id?: string | null;
 };
 
 export type Actor =
@@ -548,6 +551,13 @@ function actorFor(db: DB, req: Request): Actor {
     };
   }
 
+  // The HA sidebar: HA's proxy says who is looking (ha-ingress.ts); an HA user linked to nobody is nobody.
+  const haUser = ingressHaUser(req);
+  if (haUser) {
+    const user = userForHa(db, haUser);
+    return user ? { kind: 'user', user, scopes: scopesForUser(db, user) } : { kind: 'anon', scopes: [] };
+  }
+
   const sessionId = sessionIdFor(req);
   if (sessionId) {
     const row = db
@@ -686,7 +696,11 @@ export async function login(
   const ok = user.secret_hash ? await Bun.password.verify(secret, user.secret_hash) : false;
   if (!ok) throw unauthorized('that did not work');
   markAttemptSucceeded(db, attemptId);
+  return { user, cookie: openSession(db, user, userAgent, secure) };
+}
 
+/** A new session row for someone already proven (a password above, or Home Assistant's sign-in); returns its cookie. */
+export function openSession(db: DB, user: User, userAgent: string | null, secure = false): string {
   const raw = rid('sid') + crypto.randomUUID().replaceAll('-', '');
   const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString();
   db.query(
@@ -695,8 +709,7 @@ export async function login(
 
   // The trusted entrypoint tells us when TLS terminated at the tunnel. LAN HTTP
   // keeps working, while proxied HTTPS receives a browser-enforced Secure cookie.
-  const cookie = sessionHeader(raw, secure, SESSION_DAYS * 86_400);
-  return { user, cookie };
+  return sessionHeader(raw, secure, SESSION_DAYS * 86_400);
 }
 
 /** Invalidate server-side, then tell the browser to drop it. */

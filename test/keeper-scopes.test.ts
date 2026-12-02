@@ -118,11 +118,11 @@ describe('the keeper-by-proxy vocabulary', () => {
 
   test('the four locks still hold, one at a time', () => {
     const app = freshApp();
-    const moduleId = 'tasks';
+    const moduleId = 'homeschool';
     expect(KEEPER_SCOPES).toContain(`${moduleId}:keeper`);
     const cases: [string, Actor, boolean][] = [
       ['a Keeper-bound agent holding the scope', agentActor([`${moduleId}:keeper`], userId('Alex')), true],
-      ['the same agent without the scope', agentActor(['tasks:write'], userId('Alex')), false],
+      ['the same agent without the scope', agentActor(['homeschool:write'], userId('Alex')), false],
       ['the scope on an unbound token', agentActor([`${moduleId}:keeper`], null), false],
       ['the scope bound to a child', agentActor([`${moduleId}:keeper`], userId('Nora')), false],
       [

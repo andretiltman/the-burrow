@@ -106,19 +106,19 @@ export function readAnswer(value: unknown): Answer | null {
 
 /**
  * What a failed request means for the sheet: an answer the server sent with a
- * refusing status, or words. A 403 is the PIN (timed out, or not the adder's
- * or a parent's). Any other 4xx was refused before anything was written, so
+ * refusing status, or words. A 403 is the person picked: not the adder, nor
+ * a parent. Any other 4xx was refused before anything was written, so
  * nothing changed. With no answer at all, or a 5xx, the write may have landed:
  * that is `lost`, said as "not sure yet" and checked again with the same key,
  * never as "nothing changed" (ISA line 3931).
  */
-export function failureOf(error: unknown): Answer | { pin: string } | { words: string } | { lost: true } {
+export function failureOf(error: unknown): Answer | { who: string } | { words: string } | { lost: true } {
   const failed = error as { status?: unknown; body?: unknown; message?: unknown } | null;
   const answer = readAnswer(failed?.body);
   if (answer) return answer;
   if (failed?.status === 403) {
-    const message = typeof failed.message === 'string' && failed.message ? failed.message : 'Enter your PIN again.';
-    return { pin: /PIN/.test(message) ? 'Your PIN timed out. Enter it again.' : `${message[0]!.toUpperCase()}${message.slice(1)}.` };
+    const message = typeof failed.message === 'string' && failed.message ? failed.message : 'pick who you are again';
+    return { who: `${message[0]!.toUpperCase()}${message.slice(1)}.` };
   }
   if (typeof failed?.status !== 'number' || failed.status >= 500) return { lost: true };
   return { words: 'The wall could not reach the Burrow. Nothing changed.' };

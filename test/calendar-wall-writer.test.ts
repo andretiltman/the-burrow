@@ -45,13 +45,13 @@ describe('the grant must be exactly calendar.events (ISC-67)', () => {
     const h = wallHouse({ allow: true });
     configureWall();
     h.google.wallScope = `${WALL_SCOPE} ${READONLY_SCOPE}`;
-    expect((await h.add(picnic(), { session: h.pin('Nora') })).status).toBe(200);
+    expect((await h.add(picnic(), { person: h.person('Nora') })).status).toBe(200);
     expect(h.google.calls.map((c) => c.url)).toEqual([TOKEN_URL]);
     expect(writerStatus(h.app.db).state).toBe('refused');
     const panel = await (await h.app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42')).json();
     expect(panel.blocks.calendar.adds.allowed).toBe(false);
     // A refused key is not asked again until a parent's check.
-    await h.add(picnic(2), { session: h.pin('Nora') });
+    await h.add(picnic(2), { person: h.person('Nora') });
     expect(h.google.calls).toHaveLength(1);
     // The family feed still syncs with its read-only key.
     const outcomes = await tick(h.app.db, Date.now());
@@ -114,7 +114,7 @@ describe('where the wall may send (ISC-66, ISC-143)', () => {
       configureWall();
       set();
       expect((await refusal(wallToken(h.app.db))).message).toMatch(words);
-      const res = await h.add(picnic(), { session: h.pin('Nora') });
+      const res = await h.add(picnic(), { person: h.person('Nora') });
       expect(res.status).toBe(409);
       expect(h.google.calls).toEqual([]);
     });
@@ -153,7 +153,7 @@ describe('where the wall may send (ISC-66, ISC-143)', () => {
     process.env.BURROW_CAL_WORK_REFRESH_TOKEN = 'work-refresh';
     process.env.BURROW_CAL_WORK_CALENDAR_ID = WORK_ACCOUNT;
     await tick(h.app.db, Date.now());
-    await h.add(picnic(), { session: h.pin('Nora') });
+    await h.add(picnic(), { person: h.person('Nora') });
     await tick(h.app.db, Date.now() + 600_000);
     const wall = h.google.calls.filter((c) => c.auth === 'Bearer at:wall-refresh');
     expect(wall.length).toBeGreaterThan(1);

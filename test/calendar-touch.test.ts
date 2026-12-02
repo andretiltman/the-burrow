@@ -32,7 +32,7 @@ const NAV: NavItem[] = [
   { href: '/owlery', label: 'The Owlery', glyph: '🦉', order: 3 },
   { href: '/training', label: 'Training Grounds', glyph: '⚔', order: 4 },
   { href: '/calendar', label: 'The Calendar', glyph: '🗓', order: 5 },
-  { href: '/tasks', label: 'Tasks', glyph: '✅', order: 6 },
+  { href: '/homeschool', label: 'HomeSchool', glyph: '⭐', order: 6 },
 ];
 
 /** Everything a finger can land on in The Calendar, and its declared floor. */
@@ -84,7 +84,7 @@ describe('The Calendar on glass', () => {
     expect(MOBILE_PINNED_HREFS).toEqual([
       '/',
       '/remembrall',
-      '/tasks',
+      '/homeschool',
       '/owlery',
     ]);
     expect(MOBILE_PINNED_HREFS).not.toContain('/calendar');

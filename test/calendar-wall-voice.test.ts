@@ -199,7 +199,7 @@ describe('Undo on the wall (ISC-63)', () => {
 
   test('Undo inside its window removes exactly that event, and nothing else', async () => {
     const h = voiceHouse();
-    const wall = await (await h.add(picnic(9, { title: 'Library day' }), { session: h.pin('Nora') })).json();
+    const wall = await (await h.add(picnic(9, { title: 'Library day' }), { person: h.person('Nora') })).json();
     const { id } = await (await h.say(spoken())).json();
     expect((await h.shown(id)).status).toBe(200);
     const res = await h.undo(id);
@@ -269,7 +269,7 @@ describe('Undo on the wall (ISC-63)', () => {
 
   test("Undo is only for Pat's voice adds: a wall add, an id not of the wall's shape and Dad's work are refused before Google", async () => {
     const h = voiceHouse();
-    const wall = await (await h.add(picnic(9), { session: h.pin('Nora') })).json();
+    const wall = await (await h.add(picnic(9), { person: h.person('Nora') })).json();
     const before = h.google.calls.length;
     expect((await h.undo(wall.id)).status).toBe(403);
     expect((await h.undo('family:phoneevent123')).status).toBe(403);
@@ -525,12 +525,12 @@ describe('the door reads an empty time as no time, and the cap counts voice (rev
 
   test('nine wall adds and one voice add fill the hour: the next voice add and the next wall add are both refused', async () => {
     const h = voiceHouse();
-    for (let n = 1; n <= 9; n += 1) expect((await (await h.add(picnic(100 + n), { session: h.pin('Nora') })).json()).state).toBe('saved');
+    for (let n = 1; n <= 9; n += 1) expect((await (await h.add(picnic(100 + n), { person: h.person('Nora') })).json()).state).toBe('saved');
     expect((await (await h.say(spoken(200))).json()).state).toBe('saved');
     const capped = await h.say(spoken(201));
     expect(capped.status).toBe(429);
     expect((await capped.json()).say).toStartWith("I couldn't add that. The wall has added 10 events this hour.");
-    expect((await h.add(picnic(110), { session: h.pin('Nora') })).status).toBe(429);
+    expect((await h.add(picnic(110), { person: h.person('Nora') })).status).toBe(429);
     expect(h.google.inserts()).toHaveLength(10);
   });
 });

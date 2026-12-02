@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { resetDemoState } from '../server/demo/index.ts';
-import { seed, userId } from '../server/seed.ts';
+import { resetHomeSchool } from '../server/modules/homeschool/source.ts';
+import { seed } from '../server/seed.ts';
 
 let tmp: string;
 let savedDemoMode: string | undefined;
@@ -56,7 +57,7 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
         expect(proxiedPanel.status, `${header} on /api/panel`).toBe(404);
 
         const proxiedSub = await app.fetch(
-          new Request('http://burrow.local/api/panel/m/tasks/today', {
+          new Request('http://burrow.local/api/panel/m/homeschool/tick', {
             headers: { host: 'burrow.local', [header]: value },
           }),
         );
@@ -147,69 +148,29 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
       );
       expect(timerLanRefused.status).toBe(404);
 
-      // 3. Burrow Koin request write behind kid PIN 1111 (Maya)
-      const openRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/tasks/open', {
+      // 3. A HomeSchool tick (the demo board, in memory): no PIN, the wall's networks are the fence
+      resetHomeSchool();
+      const board = (await (await app.fetch(new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }), '127.0.0.1')).json()) as {
+        blocks: { homeschool: { kids: { id: string; tasks: { id: string; status: string }[] }[] } };
+      };
+      const kid = board.blocks.homeschool.kids[0]!;
+      const open = kid.tasks.filter((task) => task.status === 'Todo');
+      expect(open.length).toBeGreaterThanOrEqual(2);
+      const tick = (taskId: string, ip: string) => app.fetch(
+        new Request('http://burrow.local/api/panel/m/homeschool/tick', {
           method: 'POST',
-          headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({ user_id: userId('Maya'), pin: '1111' }),
+          headers: { host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json' },
+          body: JSON.stringify({ kid_id: kid.id, task_id: taskId }),
         }),
-        '127.0.0.1',
+        ip,
       );
-      expect(openRes.status).toBe(200);
-      const opened = (await openRes.json()) as { state: string; wall_session?: string };
-      expect(opened.state).toBe('open');
-      const token = opened.wall_session!;
+      const tickLoopback = await tick(open[0]!.id, '127.0.0.1');
+      expect(tickLoopback.status).toBe(200);
+      expect(((await tickLoopback.json()) as { state: string }).state).toBe('sent');
 
-      const shopItem = app.db
-        .query<{ id: string; price: number; name: string }, []>(
-          'SELECT id, price, name FROM tasks_koin_items WHERE archived_at IS NULL ORDER BY price ASC LIMIT 1',
-        )
-        .get()!;
-
-      const koinLoopback = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/tasks/koin/requests', {
-          method: 'POST',
-          headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
-            'content-type': 'application/json',
-            'x-burrow-wall-session': token,
-          },
-          body: JSON.stringify({
-            item_id: shopItem.id,
-            price: shopItem.price,
-            name: shopItem.name,
-            request_key: 'koin_req_loopback_01',
-          }),
-        }),
-        '127.0.0.1',
-      );
-      expect(koinLoopback.status).toBe(200);
-
-      const koinLanRefused = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/tasks/koin/requests', {
-          method: 'POST',
-          headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
-            'content-type': 'application/json',
-            'x-burrow-wall-session': token,
-          },
-          body: JSON.stringify({
-            item_id: shopItem.id,
-            price: shopItem.price,
-            name: shopItem.name,
-            request_key: 'koin_req_lan_refused_01',
-          }),
-        }),
-        '192.168.1.1',
-      );
-      expect(koinLanRefused.status).toBe(404);
+      const tickLanRefused = await tick(open[1]!.id, '192.168.1.1');
+      expect(tickLanRefused.status).toBe(404);
+      resetHomeSchool();
     } finally {
       app.db.close();
     }

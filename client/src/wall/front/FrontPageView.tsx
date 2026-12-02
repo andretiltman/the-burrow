@@ -26,7 +26,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefOb
 import type { CalendarCountdown } from '../../api.ts';
 import type { WallPanel } from '../contract.ts';
 import { houseDay } from '../home/header.ts';
-import { taskRings, tasksPartLine } from '../home/tasks.ts';
+import { schoolRings } from '../home/SchoolCard.tsx';
 import { EventPeople } from '../people/EventPeople.tsx';
 import { PersonMark } from '../people/PersonMark.tsx';
 import { useWallPeople } from '../people/faces.tsx';
@@ -230,8 +230,8 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
   const dish = dinnerOn(blocks?.grocery?.dinner, day);
   const countdown = comingCountdowns(blocks?.calendar?.countdowns, day)[0] ?? null;
   const strokes = readNote(blocks?.owlery?.note)?.strokes ?? [];
-  const board = blocks?.tasks;
-  const rings = board ? taskRings(board) : [];
+  const board = blocks?.homeschool?.state === 'ok' ? blocks.homeschool : undefined;
+  const rings = schoolRings(board);
   const headline = (
     <div className="wall-front-hl">
       <span className="wall-front-headline">{lead ? leadHeadline(lead.shown.slide.year, now) : 'No Live Photos Today'}</span>
@@ -370,7 +370,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
             </div>
 
             <div className="wall-front-chores" data-front-item="chores">
-              <div className="wall-front-kick">The chore report {board ? <em>{`${tasksPartLine(board)}, as of ${clock.time} ${clock.half}`}</em> : null}</div>
+              <div className="wall-front-kick">The chore report {board ? <em>{`today, as of ${clock.time} ${clock.half}`}</em> : null}</div>
               {rings.length ? (
                 <div className="wall-front-girls" data-count={rings.length} ref={girlsRef}>
                   {rings.map((ring) => (
@@ -384,7 +384,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                     </div>
                   ))}
                 </div>
-              ) : <div className="wall-front-sub">{board ? 'No task lists today' : 'No task lists are on the wall today'}</div>}
+              ) : <div className="wall-front-sub">{board ? 'No tasks today' : 'HomeSchool isn’t on the wall today'}</div>}
             </div>
           </div>
         </div>

@@ -203,12 +203,8 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
         }
         row('grocery', 'grocery_items', 'added_by');
       },
-      tasks: async () => {
-        for (const [path, body] of [
-          ['/api/m/tasks/marks', {task_id:'task_seed_bed',done:true}],
-          ['/api/m/tasks/steps', {task_id:'task_seed_bed',step_id:'missing',done:true}],
-          ['/api/m/tasks/tasks/task_seed_bed/narration', {}],
-        ] as const) await call(guest.id,path,body,'POST',403);
+      homeschool: async () => {
+        await call(guest.id, '/api/m/homeschool/tick', { kid_id: 'demo-kid', task_id: 'demo-task' }, 'POST', 403);
       },
       map: async () => {
         await call(guest.id, '/api/m/map/dinner', {}, 'POST', 403);
@@ -294,7 +290,7 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
     expect((await call(guest.id, `/api/m/scriptorium/notes/${ids.scriptorium![0]}`)).created_by).toBe(guest.id);
     expect(app.db.query('SELECT created_by FROM notes WHERE id=?').get(ids.scriptorium![0]!)).toEqual({ created_by: guest.id });
     expect(app.db.query('SELECT created_by FROM decks WHERE slug=?').get(ids.slug![0]!)).toEqual({ created_by: guest.id });
-    await call(guest.id, '/api/m/tasks/today', undefined, 'GET', 403);
+    await call(guest.id, '/api/m/homeschool/board', undefined, 'GET', 403);
     app.db.query('INSERT INTO module_grants(user_id,module_id,created_at) VALUES(?,?,?)').run(guest.id, 'pensieve', at);
     const pensieveRoutes = moduleRoutes().filter((route) => route.group === 'pensieve');
     expect(pensieveRoutes.filter((route) => route.method !== 'GET').map((route) => `${route.method} ${route.path}`)).toEqual(['PUT /api/m/pensieve/mapping/:personId', 'PUT /api/m/pensieve/faces/:id/photo', 'PUT /api/m/pensieve/faces/:id/names', 'PUT /api/m/pensieve/front']);

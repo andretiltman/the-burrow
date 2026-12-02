@@ -36,7 +36,7 @@ describe('ISC-18 the desk sidebar, grouped', () => {
     expect(groups.map((group) => group.title)).toEqual([null, 'Scripture & memory', 'The house', 'Together']);
     expect(groups[0]!.items.map(navLabel)).toEqual(['Today']);
     expect(groups[1]!.items.map(({ href }) => href)).toEqual(['/remembrall']);
-    expect(groups[2]!.items.map(({ href }) => href)).toEqual(['/calendar', '/map', '/music', '/tasks', '/grocery', '/wall-settings']);
+    expect(groups[2]!.items.map(({ href }) => href)).toEqual(['/calendar', '/map', '/music', '/homeschool', '/grocery', '/wall-settings']);
     expect(groups[3]!.items.map(({ href }) => href)).toEqual(['/owlery', '/pensieve', '/family']);
     expect(keeper?.href).toBe(KEEPER_HREF);
     expect(groups.flatMap((group) => group.items).some(({ href }) => href === KEEPER_HREF)).toBe(false);
@@ -82,7 +82,7 @@ describe('ISC-18 the desk sidebar, grouped', () => {
 
 describe('ISC-19 the phone bar: five slots, short words, the same for everyone', () => {
   test('Today, Anki, Tasks, Letters and More', () => {
-    expect([...MOBILE_PINNED_HREFS]).toEqual(['/', '/remembrall', '/tasks', '/owlery']);
+    expect([...MOBILE_PINNED_HREFS]).toEqual(['/', '/remembrall', '/homeschool', '/owlery']);
     expect(MOBILE_PINNED_HREFS.map((href) => BAR_LABELS[href])).toEqual(['Today', 'Anki', 'Tasks', 'Letters']);
     const html = renderToStaticMarkup(createElement(MobileNavigation, {
       nav: MEMBER_NAV, path: '/', open: false, onOpenChange: () => undefined, onNavigate: () => undefined,

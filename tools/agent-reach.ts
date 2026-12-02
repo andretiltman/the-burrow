@@ -164,6 +164,24 @@ export const LOGIN_ROUTES: RouteProbe[] = [
     klass: 'login',
     note: 'cookie only, not a token route — logging out ends a person’s session',
   },
+  {
+    group: 'core',
+    method: 'GET',
+    path: '/api/auth/ha/start',
+    admin: false,
+    scope: '—',
+    klass: 'login',
+    note: 'a browser on its way to Home Assistant’s login page; 404 until HA sign-in is set up',
+  },
+  {
+    group: 'core',
+    method: 'GET',
+    path: '/api/auth/ha/callback',
+    admin: false,
+    scope: '—',
+    klass: 'login',
+    note: 'Home Assistant’s way back: opens a session only for the state cookie it set and a linked HA user',
+  },
 ];
 
 /**

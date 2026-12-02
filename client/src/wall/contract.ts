@@ -41,7 +41,7 @@ export const WALL_BLOCK_PLACES: Record<string, readonly WallView[]> = {
   // The Owlery's approved position is behind THE DAY (test/owlery.test.ts pins this line); the home board
   // also carries the family's note from this block (F6, lane E), which moved that pin with this line.
   owlery: ['home', 'day'],
-  tasks: ['home', 'family'],
+  homeschool: ['home', 'family'],
   scriptorium: ['home', 'family'],
   map: ['home', 'house'],
 };

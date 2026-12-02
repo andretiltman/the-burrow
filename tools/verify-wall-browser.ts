@@ -13,7 +13,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createApp } from '../server/app.ts';
-import { seedTasks } from '../server/modules/tasks/seed.ts';
 import { issueSecrets, seed } from '../server/seed.ts';
 
 const ROOT = resolve(import.meta.dir, '..');
@@ -223,7 +222,6 @@ async function startTempServer(tmpDir: string): Promise<{ url: string; stop: () 
   const dbPath = join(tmpDir, 'verify-wall.sqlite');
   const app = createApp(dbPath);
   seed(app.db);
-  seedTasks(app.db);
   await issueSecrets(app.db);
 
   const server = Bun.serve({
@@ -306,7 +304,7 @@ async function main() {
         throw new Error(`Missing home board card [data-wall-card="${requiredCard}"]. Found: ${homeCheck.cards.join(', ')}`);
       }
     }
-    for (const requiredPlace of ['dinner', 'note', 'koin', 'countdown', 'weather', 'timer']) {
+    for (const requiredPlace of ['dinner', 'note', 'countdown', 'weather', 'timer']) {
       if (!homeCheck.places.includes(requiredPlace)) {
         throw new Error(`Missing home board place [data-place="${requiredPlace}"]. Found: ${homeCheck.places.join(', ')}`);
       }
@@ -359,37 +357,25 @@ async function main() {
       cdp.assertClean('the-day-month-return');
       console.log('✓ THE DAY (Month & Week views + Add event button) verified at 1920×1080');
 
-      // 3. FAMILY (PIN pad + demo PIN 1111)
+      // 3. FAMILY (HomeSchool demo board: tap a task, confirm, it waits for a parent)
       await cdp.navigate(`${baseUrl}/panel`, 700);
       await cdp.eval(`(() => {
         const btn = document.querySelector('[data-wall-door="family"]') || Array.from(document.querySelectorAll('button')).find(b => /FAMILY/i.test(b.textContent || ''));
         if (!btn) throw new Error('FAMILY button not found');
         btn.click();
       })()`);
-      await Bun.sleep(600);
+      await cdp.waitFor(`document.querySelector('.wall-school-col') !== null`, 5_000);
+      const waitingBefore = await cdp.eval(`document.querySelectorAll('.wall-school-row[data-s="pending"]').length`);
       await cdp.eval(`(() => {
-        const personBtn = Array.from(document.querySelectorAll('button')).find(b => /Maya/i.test(b.textContent || '') || /Maya/i.test(b.getAttribute('aria-label') || ''));
-        if (!personBtn) throw new Error('FAMILY person button (Maya) not found to open PIN pad');
-        personBtn.click();
+        const row = document.querySelector('.wall-school-row[data-s="todo"] .wall-school-row-head');
+        if (!row) throw new Error('No open HomeSchool task to tick');
+        row.click();
       })()`);
-      await cdp.waitFor(
-        `Array.from(document.querySelectorAll('button')).some(b => (b.textContent || '').trim() === '1')`,
-        5_000,
-      );
-      for (let i = 0; i < 4; i++) {
-        await cdp.eval(`(() => {
-          const oneBtn = Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').trim() === '1');
-          if (!oneBtn) throw new Error('PIN pad digit "1" button not found');
-          oneBtn.click();
-        })()`);
-        await Bun.sleep(100);
-      }
-      await cdp.waitFor(
-        `document.querySelector('.tasks-open') !== null && /My Koin/i.test(document.body.innerText)`,
-        5_000,
-      );
-      cdp.assertClean('family-pin-1111');
-      console.log('✓ FAMILY view & PIN 1111 task/koin list verified at 1920×1080');
+      await cdp.waitFor(`document.querySelector('.wall-school-ask .is-yes') !== null`, 5_000);
+      await cdp.eval(`document.querySelector('.wall-school-ask .is-yes').click()`);
+      await cdp.waitFor(`document.querySelectorAll('.wall-school-row[data-s="pending"]').length > ${waitingBefore}`, 5_000);
+      cdp.assertClean('family-homeschool-tick');
+      console.log('✓ FAMILY view & HomeSchool tick verified at 1920×1080');
 
       // 4. THE HOUSE (2-floor sample Map)
       await cdp.navigate(`${baseUrl}/panel`, 700);

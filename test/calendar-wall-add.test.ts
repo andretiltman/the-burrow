@@ -6,7 +6,7 @@
  */
 
 import { afterAll, afterEach, describe, expect, setSystemTime, test } from 'bun:test';
-import { mintToken } from '../server/auth.ts';
+import { createUser, mintToken } from '../server/auth.ts';
 import { collectExport } from '../server/export.ts';
 import { wallIdFor } from '../server/modules/calendar/write/ids.ts';
 import { settleDue, settleOne } from '../server/modules/calendar/write/settle.ts';
@@ -34,7 +34,7 @@ describe('dormant: no wall key, the switch off', () => {
   test('the add is refused in words and Google is never asked; the panel has no adds field', async () => {
     const h = wallHouse();
     process.env.BURROW_WALL_NETS = '192.0.2.0/24';
-    const res = await h.add(picnic(), { session: h.pin('Nora') });
+    const res = await h.add(picnic(), { person: h.person('Nora') });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ state: 'not_saved' });
     expect(h.google.calls).toEqual([]);
@@ -46,7 +46,7 @@ describe('dormant: no wall key, the switch off', () => {
   test('the switch off refuses before any request, with a key set', async () => {
     const h = wallHouse();
     configureWall();
-    const res = await h.add(picnic(), { session: h.pin('Nora') });
+    const res = await h.add(picnic(), { person: h.person('Nora') });
     expect(res.status).toBe(409);
     expect((await res.json()).words).toContain('A parent has not turned on adding');
     expect(h.google.calls).toEqual([]);
@@ -57,7 +57,7 @@ describe('dormant: no wall key, the switch off', () => {
     for (const state of ['paused', 'disconnected', 'not_connected']) {
       const h = ready();
       h.app.db.query("UPDATE calendar_feeds SET state = ? WHERE id = 'family'").run(state);
-      const res = await h.add(picnic(), { session: h.pin('Nora') });
+      const res = await h.add(picnic(), { person: h.person('Nora') });
       expect(res.status).toBe(409);
       expect(h.google.calls).toEqual([]);
       cleanupWall();
@@ -68,7 +68,7 @@ describe('dormant: no wall key, the switch off', () => {
 describe('a saved add (ISC-62)', () => {
   test('saved: the event is answered for the wall to draw, with who added it, and it is in the mirror', async () => {
     const h = ready();
-    const res = await h.add(picnic(), { session: h.pin('Nora') });
+    const res = await h.add(picnic(), { person: h.person('Nora') });
     expect(res.status).toBe(200);
     const body = await res.json();
     const id = wallIdFor(keyOf(1));
@@ -85,7 +85,7 @@ describe('a saved add (ISC-62)', () => {
 
   test('the month and Today show who added it; an event the wall did not add carries no added_by', async () => {
     const h = ready();
-    await h.add(picnic(1, { day: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date()), start: '23:00', end: '23:30' }), { session: h.pin('Alex') });
+    await h.add(picnic(1, { day: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date()), start: '23:00', end: '23:30' }), { person: h.person('Alex') });
     h.app.db.query(`INSERT INTO calendar_events (id, feed_id, title, location, all_day, start_at, end_at, start_date, end_date, updated_at)
       VALUES ('family:phoneevent123', 'family', 'Library day', NULL, 0, ?, ?, NULL, NULL, ?)`).run(Date.now(), Date.now() + 1, new Date().toISOString());
     const month = await (await h.app.fetch(new Request('http://burrow.local/api/panel/m/calendar/month'), '192.0.2.42')).json();
@@ -103,8 +103,8 @@ describe('a saved add (ISC-62)', () => {
     console.error = (...args: unknown[]) => logged.push(args.join(' '));
     try {
       h.google.answer = (call) => (call.method === 'POST' && call.url === EVENTS && h.google.inserts().length === 1 ? 'lost' : undefined);
-      await h.add(picnic(1), { session: h.pin('Nora') });
-      await h.add(picnic(2), { session: h.pin('Nora') });
+      await h.add(picnic(1), { person: h.person('Nora') });
+      await h.add(picnic(2), { person: h.person('Nora') });
       await settleDue(h.app.db, Date.now());
     } finally {
       console.log = log;
@@ -129,7 +129,7 @@ describe('nothing settled by a guess (ISC-68, ISC-117, ISC-141)', () => {
     for (const status of [400, 401, 403, 404]) {
       const h = ready();
       h.google.answer = (call) => (call.method === 'POST' && call.url === EVENTS ? Response.json({}, { status }) : undefined);
-      const body = await (await h.add(picnic(), { session: h.pin('Nora') })).json();
+      const body = await (await h.add(picnic(), { person: h.person('Nora') })).json();
       expect(body.state).toBe('not_saved');
       expect(body.words).toStartWith('Not saved.');
       expect(body).not.toHaveProperty('event');
@@ -143,7 +143,7 @@ describe('nothing settled by a guess (ISC-68, ISC-117, ISC-141)', () => {
     const h = ready();
     let lose = true;
     h.google.answer = (call) => (call.method === 'POST' && call.url === EVENTS && lose ? 'lost' : undefined);
-    const first = await h.add(picnic(), { session: h.pin('Nora') });
+    const first = await h.add(picnic(), { person: h.person('Nora') });
     // The insert landed at Google but its answer was lost; the wall's get found... nothing yet.
     expect(first.status).toBe(202);
     const body = await first.json();
@@ -156,7 +156,7 @@ describe('nothing settled by a guess (ISC-68, ISC-117, ISC-141)', () => {
     h.google.events.set(id, { id, summary: 'Pancake picnic', status: 'confirmed', updated: new Date().toISOString(),
       start: { dateTime: `${picnic().day}T09:00:00-06:00` }, end: { dateTime: `${picnic().day}T10:30:00-06:00` },
       source: { title: 'The Burrow wall', url: `https://burrow.invalid/wall/${id}` }, creator: { email: WALL_ACCOUNT } });
-    const again = await (await h.add(picnic(), { session: h.pin('Nora') })).json();
+    const again = await (await h.add(picnic(), { person: h.person('Nora') })).json();
     expect(again).toMatchObject({ state: 'saved', event: { title: 'Pancake picnic' } });
     expect(h.google.inserts()).toHaveLength(1);
     expect(rows(h)[0]!.state).toBe('saved');
@@ -164,8 +164,8 @@ describe('nothing settled by a guess (ISC-68, ISC-117, ISC-141)', () => {
 
   test('two tries of one key at once share one flight and one insert', async () => {
     const h = ready();
-    const session = h.pin('Nora');
-    const [a, b] = await Promise.all([h.add(picnic(), { session }), h.add(picnic(), { session })]);
+    const session = h.person('Nora');
+    const [a, b] = await Promise.all([h.add(picnic(), { person: session }), h.add(picnic(), { person: session })]);
     expect([(await a.json()).state, (await b.json()).state]).toEqual(['saved', 'saved']);
     expect(h.google.inserts()).toHaveLength(1);
   });
@@ -173,7 +173,7 @@ describe('nothing settled by a guess (ISC-68, ISC-117, ISC-141)', () => {
   test('a 200 that is not the wall\'s own event is never "saved"', async () => {
     const h = ready();
     h.google.answer = (call, body) => (call.method === 'POST' && call.url === EVENTS ? Response.json({ ...body, source: undefined }) : undefined);
-    const body = await (await h.add(picnic(), { session: h.pin('Nora') })).json();
+    const body = await (await h.add(picnic(), { person: h.person('Nora') })).json();
     expect(body.state).toBe('not_sure');
     expect(rows(h)[0]!.state).toBe('pending');
   });
@@ -183,7 +183,7 @@ describe('nothing settled by a guess (ISC-68, ISC-117, ISC-141)', () => {
     const h = ready();
     h.google.events.set(id, { id, summary: 'Someone else', status: 'confirmed', start: { date: '2030-01-01' }, end: { date: '2030-01-02' } });
     h.google.answer = (call) => (call.method === 'POST' && call.url === EVENTS ? Response.json({}, { status: 409 }) : undefined);
-    const body = await (await h.add(picnic(), { session: h.pin('Nora') })).json();
+    const body = await (await h.add(picnic(), { person: h.person('Nora') })).json();
     expect(body.state).toBe('not_saved');
     expect(body.words).toContain('Another event already has this id');
     expect(rows(h)).toEqual([]);
@@ -192,26 +192,26 @@ describe('nothing settled by a guess (ISC-68, ISC-117, ISC-141)', () => {
   test('Google busy at the token is "not saved" with no events request', async () => {
     const h = ready();
     h.google.answer = (call) => (call.url === TOKEN_URL ? Response.json({}, { status: 503 }) : undefined);
-    const body = await (await h.add(picnic(), { session: h.pin('Nora') })).json();
+    const body = await (await h.add(picnic(), { person: h.person('Nora') })).json();
     expect(body).toMatchObject({ state: 'not_saved', words: 'Not saved. Google is busy; try again in a minute.' });
     expect(h.google.calls.map((c) => c.url)).toEqual([TOKEN_URL]);
   });
 
   test('a save belongs to its adder: the same key from someone else is refused with no request', async () => {
     const h = ready();
-    await h.add(picnic(), { session: h.pin('Nora') });
+    await h.add(picnic(), { person: h.person('Nora') });
     const before = h.google.calls.length;
-    const res = await h.add(picnic(), { session: h.pin('Leo') });
+    const res = await h.add(picnic(), { person: h.person('Leo') });
     expect(res.status).toBe(409);
     expect(h.google.calls.length).toBe(before);
   });
 
   test('a replay writes nothing and asks nothing, even with the switch off', async () => {
     const h = ready();
-    await h.add(picnic(), { session: h.pin('Nora') });
+    await h.add(picnic(), { person: h.person('Nora') });
     h.app.db.query('UPDATE calendar_wall_setting SET allow_adds = 0').run();
     const before = { calls: h.google.calls.length, audits: h.audits().length };
-    const body = await (await h.add(picnic(), { session: h.pin('Nora') })).json();
+    const body = await (await h.add(picnic(), { person: h.person('Nora') })).json();
     expect(body.state).toBe('saved');
     expect({ calls: h.google.calls.length, audits: h.audits().length }).toEqual(before);
   });
@@ -222,7 +222,7 @@ describe('nothing settled by a guess (ISC-68, ISC-117, ISC-141)', () => {
       if (call.url === PROOF) h.app.db.query('UPDATE calendar_wall_setting SET allow_adds = 0').run();
       return undefined;
     };
-    const body = await (await h.add(picnic(), { session: h.pin('Nora') })).json();
+    const body = await (await h.add(picnic(), { person: h.person('Nora') })).json();
     expect(body.state).toBe('not_saved');
     expect(h.google.inserts()).toEqual([]);
     expect(rows(h)).toEqual([]);
@@ -230,22 +230,26 @@ describe('nothing settled by a guess (ISC-68, ISC-117, ISC-141)', () => {
 
   test('a bad body is a 400 with no request: title, day, times, key, extra fields', async () => {
     const h = ready();
-    const session = h.pin('Nora');
+    const session = h.person('Nora');
     for (const bad of [
       picnic(1, { title: '' }), picnic(1, { title: 'x'.repeat(121) }), picnic(1, { title: 'two\nlines' }),
       picnic(1, { day: '2000-01-01' }), picnic(1, { day: '2999-01-01' }), picnic(1, { start: '10:30', end: '09:00' }),
       picnic(1, { start: '9:00' }), picnic(1, { key: 'short' }), picnic(1, { where: 'Oak Valley' }),
       { ...picnic(), all_day: true }, { key: keyOf(1), title: 'Camp', day: picnic().day, all_day: true, days: 15 },
     ]) {
-      expect((await h.add(bad, { session })).status).toBe(400);
+      expect((await h.add(bad, { person: session })).status).toBe(400);
     }
     expect(h.google.calls).toEqual([]);
   });
 
-  test('an all-day add sends Google dates, and a guestless PIN-less request is refused', async () => {
+  test('an all-day add sends Google dates, and a request naming no one in the family is refused', async () => {
     const h = ready();
-    expect((await h.add(picnic())).status).toBe(403);
-    const body = await (await h.add({ key: keyOf(3), title: 'Camp', day: picnic().day, all_day: true, days: 2 }, { session: h.pin('Alex') })).json();
+    expect((await h.add(picnic())).status).toBe(404);
+    expect((await h.add(picnic(), { person: 'u_nobody_here' })).status).toBe(404);
+    const guest = createUser(h.app.db, { name: 'Visiting Nana', username: 'visiting.nana', role: 'guest', auth_kind: 'password', glyph: 'G' });
+    expect((await h.add(picnic(), { person: guest.id })).status).toBe(404);
+    expect(h.google.calls).toEqual([]);
+    const body = await (await h.add({ key: keyOf(3), title: 'Camp', day: picnic().day, all_day: true, days: 2 }, { person: h.person('Alex') })).json();
     expect(body.state).toBe('saved');
     expect(body.event.all_day).toBe(true);
     expect(body.event.end_date > body.event.start_date).toBe(true);
@@ -255,11 +259,11 @@ describe('nothing settled by a guess (ISC-68, ISC-117, ISC-141)', () => {
 describe('the hourly cap counts every unsure and confirmed add (ISC-126)', () => {
   test('ten adds, then the eleventh is 429 with no insert; a refused one does not count', async () => {
     const h = ready();
-    const session = h.pin('Alex');
+    const session = h.person('Alex');
     h.google.answer = (call) => (call.method === 'POST' && call.url === EVENTS && h.google.inserts().length === 1 ? Response.json({}, { status: 400 }) : undefined);
-    for (let n = 1; n <= ADDS_PER_HOUR + 1; n++) expect((await (await h.add(picnic(n), { session })).json()).state).not.toBe('not_sure');
+    for (let n = 1; n <= ADDS_PER_HOUR + 1; n++) expect((await (await h.add(picnic(n), { person: session })).json()).state).not.toBe('not_sure');
     const inserts = h.google.inserts().length;
-    const res = await h.add(picnic(99), { session });
+    const res = await h.add(picnic(99), { person: session });
     expect(res.status).toBe(429);
     expect((await res.json()).words).toContain('10 events this hour');
     expect(h.google.inserts().length).toBe(inserts);
@@ -268,9 +272,9 @@ describe('the hourly cap counts every unsure and confirmed add (ISC-126)', () =>
   // Restated 2026-11-22 on the lead's call for review finding 3: an unsure add counts for its first hour only.
   test('an unsure add counts in its first hour, not after; a confirmed one an hour old no longer does', async () => {
     const h = ready();
-    const session = h.pin('Alex');
-    for (let n = 1; n <= ADDS_PER_HOUR; n++) await h.add(picnic(n), { session });
-    expect((await h.add(picnic(50), { session })).status).toBe(429);
+    const session = h.person('Alex');
+    for (let n = 1; n <= ADDS_PER_HOUR; n++) await h.add(picnic(n), { person: session });
+    expect((await h.add(picnic(50), { person: session })).status).toBe(429);
     // Nine age past the hour; one is put back to unsure, as a lost answer leaves it, still inside its hour.
     h.app.db.query('UPDATE calendar_wall_writes SET answered_at = answered_at - 3600001, started_at = started_at - 3600001 WHERE google_id <> ?').run(wallIdFor(keyOf(1)));
     h.app.db.query("UPDATE calendar_wall_events SET state = 'pending' WHERE google_id = ?").run(wallIdFor(keyOf(1)));
@@ -321,7 +325,7 @@ describe('the parents\' switch and the writer\'s state (ISC-144)', () => {
 describe('settling a save whose answer was lost (ISC-141)', () => {
   const lostAdd = async (h: ReturnType<typeof wallHouse>) => {
     h.google.answer = (call) => (call.method === 'POST' && call.url === EVENTS ? Response.json({}, { status: 503 }) : undefined);
-    expect((await (await h.add(picnic(), { session: h.pin('Nora') })).json()).state).toBe('not_sure');
+    expect((await (await h.add(picnic(), { person: h.person('Nora') })).json()).state).toBe('not_sure');
     h.google.answer = () => undefined;
     return wallIdFor(keyOf(1));
   };
@@ -335,7 +339,7 @@ describe('settling a save whose answer was lost (ISC-141)', () => {
     h.app.db.query('UPDATE calendar_wall_writes SET started_at = started_at - 86400001').run();
     await settleDue(h.app.db, Date.now());
     expect(rows(h)[0]!.state).toBe('abandoned');
-    expect((await (await h.add(picnic(), { session: h.pin('Nora') })).json()).words).toBe('This did not save.');
+    expect((await (await h.add(picnic(), { person: h.person('Nora') })).json()).words).toBe('This did not save.');
     h.google.events.set(id, { id, summary: 'Pancake picnic', status: 'confirmed', updated: new Date().toISOString(),
       // The next real day (an all-day end is exclusive), on every day of the year: never "-32" on the 31st.
       start: { date: picnic().day }, end: { date: new Date(Date.parse(`${picnic().day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) },
@@ -397,7 +401,7 @@ describe('the independent review of H1 (calendar-h1-review.md)', () => {
     const h = ready();
     h.google.answer = (call, body) => (call.method === 'POST' && call.url === EVENTS
       ? Response.json({ ...body, status: 'confirmed', creator: { email: 'someone-else@example.test' } }) : undefined);
-    const body = await (await h.add(picnic(), { session: h.pin('Nora') })).json();
+    const body = await (await h.add(picnic(), { person: h.person('Nora') })).json();
     expect(body.state).toBe('saved');
     const status = writerStatus(h.app.db);
     expect(status.state).toBe('refused');
@@ -408,7 +412,7 @@ describe('the independent review of H1 (calendar-h1-review.md)', () => {
     for (const reply of [() => Response.json({}, { status: 429 }), () => Response.json({ error: { errors: [{ reason: 'rateLimitExceeded' }] } }, { status: 403 })]) {
       const h = ready();
       h.google.answer = (call) => (call.method === 'POST' && call.url === EVENTS ? reply() : undefined);
-      const body = await (await h.add(picnic(), { session: h.pin('Nora') })).json();
+      const body = await (await h.add(picnic(), { person: h.person('Nora') })).json();
       expect(body.state).toBe('not_saved');
       expect(rows(h)).toEqual([]);
       cleanupWall();
@@ -417,26 +421,26 @@ describe('the independent review of H1 (calendar-h1-review.md)', () => {
 
   test('review 3: a cap held by adds still being checked says so, and an unsure add counts for its first hour only', async () => {
     const h = ready();
-    const session = h.pin('Alex');
+    const session = h.person('Alex');
     h.google.answer = (call) => (call.method === 'POST' && call.url === EVENTS ? Response.json({}, { status: 503 }) : undefined);
-    for (let n = 1; n <= ADDS_PER_HOUR; n++) expect((await (await h.add(picnic(n), { session })).json()).state).toBe('not_sure');
-    const capped = await h.add(picnic(50), { session });
+    for (let n = 1; n <= ADDS_PER_HOUR; n++) expect((await (await h.add(picnic(n), { person: session })).json()).state).toBe('not_sure');
+    const capped = await h.add(picnic(50), { person: session });
     expect(capped.status).toBe(429);
     const words = (await capped.json()).words;
     expect(words).toContain('10 adds are still being checked');
     expect(words).not.toContain('has added');
     h.app.db.query('UPDATE calendar_wall_writes SET started_at = started_at - 3600001').run();
     h.google.answer = () => undefined;
-    expect((await (await h.add(picnic(51), { session })).json()).state).toBe('saved');
+    expect((await (await h.add(picnic(51), { person: session })).json()).state).toBe('saved');
   });
 
   test('review 4 and 10: after a restart the same sheet\'s retry is answered from its row, never "open a new sheet"', async () => {
     const h = ready();
     h.google.answer = (call) => (call.method === 'POST' && call.url === EVENTS ? 'lost' : undefined);
-    await h.add(picnic(), { session: h.pin('Nora') });
+    await h.add(picnic(), { person: h.person('Nora') });
     // A restart: this write row was started by another process, whose fingerprint key is gone.
     h.app.db.query("UPDATE calendar_wall_writes SET started_at = 0, fingerprint = 'from-the-last-process'").run();
-    const again = await h.add(picnic(), { session: h.pin('Nora') });
+    const again = await h.add(picnic(), { person: h.person('Nora') });
     expect(again.status).not.toBe(409);
     expect((await again.json()).state).toBe('not_sure');
     expect(h.google.inserts()).toHaveLength(1);
@@ -446,9 +450,9 @@ describe('the independent review of H1 (calendar-h1-review.md)', () => {
     const h = ready();
     let refuse = true;
     h.google.answer = (call) => (call.method === 'POST' && call.url === EVENTS && refuse ? Response.json({}, { status: 401 }) : undefined);
-    expect((await (await h.add(picnic(1), { session: h.pin('Nora') })).json()).state).toBe('not_saved');
+    expect((await (await h.add(picnic(1), { person: h.person('Nora') })).json()).state).toBe('not_saved');
     refuse = false;
-    await h.add(picnic(2), { session: h.pin('Nora') });
+    await h.add(picnic(2), { person: h.person('Nora') });
     expect(h.google.calls.filter((c) => c.url === TOKEN_URL)).toHaveLength(2);
   });
 
@@ -457,7 +461,7 @@ describe('the independent review of H1 (calendar-h1-review.md)', () => {
       const h = ready();
       h.google.answer = (call) => (call.method === 'GET' && call.url.startsWith(`${EVENTS}/`)) || (call.method === 'POST' && call.url === EVENTS) ? shape : undefined;
       const started = Date.now();
-      const res = await h.add(picnic(), { session: h.pin('Nora') });
+      const res = await h.add(picnic(), { person: h.person('Nora') });
       expect(res.status).toBe(202);
       expect(Date.now() - started).toBeLessThan(2_000);
       cleanupWall();
@@ -466,7 +470,7 @@ describe('the independent review of H1 (calendar-h1-review.md)', () => {
 
   test('review 10: the audit row names the PIN\'s owner as its actor', async () => {
     const h = ready();
-    await h.add(picnic(), { session: h.pin('Nora') });
+    await h.add(picnic(), { person: h.person('Nora') });
     expect(h.app.db.query("SELECT actor FROM audit_log WHERE action = 'calendar.wall.add'").all()).toEqual([{ actor: `user:${userId('Nora')}` }]);
   });
 
@@ -474,11 +478,11 @@ describe('the independent review of H1 (calendar-h1-review.md)', () => {
     const beforeMidnight = Date.parse('2026-11-26T05:59:00Z'); // 23:59 on 2026-11-25 America/Chicago
     setSystemTime(new Date(beforeMidnight));
     const h = ready();
-    const session = h.pin('Nora');
+    const session = h.person('Nora');
     const latePicnic = picnic(77, { day: '2026-11-25', start: '23:00', end: '23:30' });
     let lose = true;
     h.google.answer = (call) => (call.method === 'POST' && call.url === EVENTS && lose ? 'lost' : undefined);
-    const first = await h.add(latePicnic, { session });
+    const first = await h.add(latePicnic, { person: session });
     expect(first.status).toBe(202);
     expect((await first.json()).state).toBe('not_sure');
 
@@ -491,17 +495,17 @@ describe('the independent review of H1 (calendar-h1-review.md)', () => {
       source: { title: 'The Burrow wall', url: `https://burrow.invalid/wall/${id}` }, creator: { email: WALL_ACCOUNT },
     });
     setSystemTime(new Date(beforeMidnight + 120_000)); // 00:01 on 2026-11-26
-    const retry = await h.add(latePicnic, { session: h.pin('Nora') });
+    const retry = await h.add(latePicnic, { person: h.person('Nora') });
     expect(retry.status).toBe(200);
     expect(await retry.json()).toMatchObject({ state: 'saved', id: `family:${id}`, event: { title: 'Pancake picnic' } });
 
     // A brand-new key for a past day is still rejected 400.
-    expect((await h.add(picnic(78, { day: '2026-11-25' }), { session: h.pin('Nora') })).status).toBe(400);
+    expect((await h.add(picnic(78, { day: '2026-11-25' }), { person: h.person('Nora') })).status).toBe(400);
   });
 
   test('settleDue does not starve behind 10 stuck pending IDs', async () => {
     const h = ready();
-    const session = h.pin('Alex');
+    const session = h.person('Alex');
     // Put 11 pending rows directly (10 stuck 404s lexicographically ahead, 11th live on Google).
     const stuckIds = Array.from({ length: 10 }, (_, n) => `b0${String(n).padStart(32, '0')}`);
     const eleventh = `b0${'f'.repeat(32)}`;

@@ -21,10 +21,10 @@ for (const route of WALL_WRITE_ROUTES) {
   test(`${route.method} ${route.path}: 404 outside the wall's networks, through the public door, and with the setting unset`, async () => {
     const h = wallHouse({ allow: true });
     configureWall();
-    const session = h.pin('Alex', true);
+    const session = h.person('Alex');
     const ask = (ip: string, headers: Record<string, string> = {}) => h.app.fetch(new Request(`http://burrow.local/api/panel/m/calendar${route.path}`, {
       method: route.method,
-      headers: { 'content-type': 'application/json', 'x-burrow-wall-session': session, ...headers },
+      headers: { 'content-type': 'application/json', 'x-burrow-wall-person': session, ...headers },
       body: JSON.stringify(picnic()),
     }), ip);
     expect((await ask(STUDIO_IP)).status).toBe(404);
