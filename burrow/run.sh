@@ -26,10 +26,25 @@ if [ "$(opt connect_home_assistant)" = "true" ] && [ -n "$SUPERVISOR_TOKEN" ]; t
 fi
 
 cd /app
+# The family option, when filled in, is the house's family (server/seed.ts applyFamily).
+bun -e "
+const o = require('/data/options.json');
+const people = Array.isArray(o.family) ? o.family : [];
+if (people.length) require('fs').writeFileSync('/data/var/family.local.json', JSON.stringify({
+  houseName: o.house_name || 'The Burrow',
+  dailyTitle: 'The Daily Burrow',
+  members: people.map((p, i) => ({
+    name: p.name, username: p.username, role: p.role, sort: (i + 1) * 10,
+    ...(p.ha_person ? { haPerson: p.ha_person } : {}),
+    ...(p.birthday ? { birthday: p.birthday } : {}),
+  })),
+}, null, 2));
+"
 if [ ! -f var/burrow.sqlite ]; then
   bun run seed
   echo "---- First start: Burrow passwords (only needed if Home Assistant sign-in is off) ----"
   cat var/initial-credentials.txt 2>/dev/null || true
   echo "------------------------------------------------------------"
 fi
+[ -f var/family.local.json ] && bun tools/apply-family.ts
 exec bun start

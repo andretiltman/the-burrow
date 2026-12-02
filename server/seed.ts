@@ -163,6 +163,46 @@ export function seedUsers(db: DB): void {
   }
 }
 
+/**
+ * Makes the family file the house's family, on a house that already exists (the
+ * HA app runs it at every start, from its `family` option). Adds whoever is
+ * missing, keeps each listed person's name, role and birthday as the file says,
+ * and switches off (never deletes) any family member the file leaves out, so
+ * the demo family steps aside and nothing anyone made is lost. Guests are left
+ * alone. Matched by username.
+ */
+export function applyFamily(db: DB, members: SeedUser[] = readFamilyConfig().members): { added: string[]; disabled: string[] } {
+  if (members.length === 0) return { added: [], disabled: [] };
+  return db.transaction(() => {
+    const added: string[] = [];
+    const kept: string[] = [];
+    for (const u of members) {
+      // guests: export/restore/migration: the family file applied at start, matched by username
+      const found = db.query<{ id: string }, [string, string]>(
+        'SELECT id FROM users WHERE lower(username) = lower(?) OR id = ? LIMIT 1',
+      ).get(u.username, userId(u.name));
+      if (found) {
+        db.query('UPDATE users SET username = ?, name = ?, role = ?, birthday = ?, sort = ?, disabled_at = NULL WHERE id = ?')
+          .run(u.username, u.name, normalizeFamilyRole(u.role), u.birthday, u.sort, found.id);
+        kept.push(found.id);
+        continue;
+      }
+      db.query(
+        `INSERT INTO users (id, slug, username, name, role, auth_kind, secret_hash, glyph, birthday, blurb, sort, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+      ).run(userId(u.name), slugify(u.name), u.username, u.name, normalizeFamilyRole(u.role), u.auth, u.glyph, u.birthday, u.blurb, u.sort, now());
+      kept.push(userId(u.name));
+      added.push(u.name);
+    }
+    // guests: export/restore/migration: the family file applied at start; guests are never switched off here
+    const others = db.query<{ id: string; name: string }, []>(
+      "SELECT id, name FROM users WHERE role <> 'guest' AND disabled_at IS NULL",
+    ).all().filter((row) => !kept.includes(row.id));
+    for (const row of others) db.query('UPDATE users SET disabled_at = ? WHERE id = ?').run(now(), row.id);
+    return { added, disabled: others.map((row) => row.name) };
+  })();
+}
+
 // Whole descriptions, notes, needs and answers intentionally trim outer whitespace;
 // every inner line (including blank lines) survives unchanged. Escape before framing,
 // and unescape only after parsing metadata in files that explicitly carry esc:1.

@@ -6,9 +6,23 @@ A family portal and kitchen wall dashboard.
 - Wall screen: `http://<home-assistant-ip>:7780/panel` (no login needed on the home network).
 - A plain browser tab: `http://<home-assistant-ip>:7780/`, then **Sign in with Home Assistant** (set `ha_external_url` first).
 
-## Linking people to Home Assistant users
+## Your family
 
-Each person in The Burrow signs in as the Home Assistant user behind the person entity `person.<their Burrow username>`, e.g. `person.maya` for `maya`. To use a different person entity, add `"haPerson": "person.whoever"` to that member in `family.local.json`. Links are read from Home Assistant every 10 minutes, and again when someone new signs in. Someone whose Home Assistant user isn't linked to anyone sees a note saying so.
+List everyone in the **family** option (Configuration tab, YAML mode), for example:
+
+```yaml
+family:
+  - name: Andre
+    username: andre
+    role: parent
+    ha_person: person.andre_tiltman
+  - name: Kate
+    username: kate
+    role: child
+    ha_person: person.kate
+```
+
+Each start applies it: new people are added, and anyone not listed (such as the sample family) is switched off, never deleted. Each person signs in as the Home Assistant user behind `ha_person` (default `person.<username>`). A kid's `username` should match their HomeSchool username, so the wall shows their face. Links are read from Home Assistant every 10 minutes, and again when someone new signs in. Someone whose Home Assistant user isn't linked to anyone sees a note saying so.
 
 ## Options
 

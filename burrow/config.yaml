@@ -1,5 +1,5 @@
 name: The Burrow
-version: "0.2.0"
+version: "0.2.1"
 slug: the_burrow
 description: Family portal and kitchen wall dashboard — calendar, chores, notes, photos and a house map
 url: https://github.com/andretiltman/the-burrow
@@ -29,6 +29,7 @@ options:
   homeschool_url: ""
   homeschool_key: ""
   ha_external_url: ""
+  family: []
 schema:
   timezone: str
   house_name: str
@@ -39,3 +40,9 @@ schema:
   homeschool_url: str?
   homeschool_key: password?
   ha_external_url: url?
+  family:
+    - name: str
+      username: str
+      role: list(parent|child)
+      ha_person: str?
+      birthday: str?
